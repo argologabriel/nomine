@@ -8,9 +8,11 @@ public interface IExtratorEditalService
         Stream arquivoPdf,
         string nomeArquivo,
         long tamanhoBytes,
+        string? cargoAlvo = null,
         CancellationToken cancellationToken = default);
 
     Task<EditalExtraidoDto> ExtrairDeTextoAsync(
         string textoConteudoProgramatico,
+        string? cargoAlvo = null,
         CancellationToken cancellationToken = default);
 }

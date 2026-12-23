@@ -19,7 +19,11 @@ using Nomine.Web.Infrastructure.IA;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    .AddHubOptions(options =>
+    {
+        options.MaximumReceiveMessageSize = 512 * 1024;
+    });
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthentication(options =>
@@ -69,7 +73,49 @@ builder.Services.AddIdentityCore<Usuario>(options =>
 
 builder.Services.AddScoped<IEmailSender<Usuario>, EmailSenderDev>();
 builder.Services.AddScoped<IUsuarioAtualService, UsuarioAtualService>();
-builder.Services.AddScoped<IExtratorEditalService, ExtratorEditalMockService>();
+
+var iaSection = builder.Configuration.GetSection(IAOptions.Secao);
+builder.Services.Configure<IAOptions>(iaSection);
+
+var iaOptions = iaSection.Get<IAOptions>() ?? new IAOptions();
+var provedorIA = string.IsNullOrWhiteSpace(iaOptions.Provedor)
+    ? IAOptions.ProvedorMock
+    : iaOptions.Provedor.Trim();
+
+var usarGemini = provedorIA.Equals(IAOptions.ProvedorGemini, StringComparison.OrdinalIgnoreCase);
+var usarMock = provedorIA.Equals(IAOptions.ProvedorMock, StringComparison.OrdinalIgnoreCase);
+
+if (!usarGemini && !usarMock)
+{
+    throw new InvalidOperationException(
+        $"Provedor de IA inválido em 'IA:Provedor': '{provedorIA}'. Valores aceitos: '{IAOptions.ProvedorGemini}' ou '{IAOptions.ProvedorMock}'.");
+}
+
+var geminiOptions = iaOptions.Gemini ?? new GeminiOptions();
+var baseUrlGemini = string.IsNullOrWhiteSpace(geminiOptions.BaseUrl)
+    ? "https://generativelanguage.googleapis.com/v1beta/"
+    : geminiOptions.BaseUrl.Trim();
+if (!baseUrlGemini.EndsWith('/'))
+{
+    baseUrlGemini += "/";
+}
+
+var timeoutSegundos = geminiOptions.TimeoutSegundos > 0 ? geminiOptions.TimeoutSegundos : 90;
+
+builder.Services.AddHttpClient(GeminiOptions.NomeHttpClient, client =>
+{
+    client.BaseAddress = new Uri(baseUrlGemini, UriKind.Absolute);
+    client.Timeout = TimeSpan.FromSeconds(timeoutSegundos);
+});
+
+if (usarGemini)
+{
+    builder.Services.AddScoped<IExtratorEditalService, ExtratorEditalGeminiService>();
+}
+else
+{
+    builder.Services.AddScoped<IExtratorEditalService, ExtratorEditalMockService>();
+}
 
 builder.Services.AddScoped<IPreferenciasEstudoRepository, PreferenciasEstudoRepository>();
 builder.Services.AddScoped<IPreferenciasEstudoService, PreferenciasEstudoService>();

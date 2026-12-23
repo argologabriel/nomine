@@ -14,9 +14,16 @@ public sealed class ImportarEditalService(
         Stream arquivoPdf,
         string nomeArquivo,
         long tamanhoBytes,
+        string? cargoAlvo = null,
         CancellationToken cancellationToken = default)
     {
         await usuarioAtualService.ObterUsuarioIdObrigatorioAsync();
+
+        if (string.IsNullOrWhiteSpace(cargoAlvo))
+        {
+            throw new RegraNegocioException(
+                "Informe o campo Cargo / Órgão antes de extrair o PDF para que a IA filtre apenas as matérias do seu cargo.");
+        }
 
         if (tamanhoBytes > IExtratorEditalService.TamanhoMaximoPdfBytes)
         {
@@ -27,6 +34,7 @@ public sealed class ImportarEditalService(
             arquivoPdf,
             nomeArquivo,
             tamanhoBytes,
+            cargoAlvo,
             cancellationToken);
 
         return MapearRascunho(extraido);
@@ -45,6 +53,7 @@ public sealed class ImportarEditalService(
 
         var extraido = await extratorEditalService.ExtrairDeTextoAsync(
             request.TextoConteudoProgramatico,
+            request.CargoAlvo,
             cancellationToken);
 
         return MapearRascunho(extraido);

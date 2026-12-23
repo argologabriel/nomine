@@ -22,6 +22,7 @@ public partial class ImportarEdital : ComponentBase
     private bool Extraindo { get; set; }
     private bool Salvando { get; set; }
     private bool ExibirFallbackManual { get; set; }
+    private bool CargoObrigatorioPendente { get; set; }
     private int IndiceMesclarOrigem { get; set; }
     private int IndiceMesclarDestino { get; set; } = 1;
     private string? MensagemErro { get; set; }
@@ -30,7 +31,17 @@ public partial class ImportarEdital : ComponentBase
     private void AlterarModoEntrada(bool usarPdf)
     {
         ModoEntradaPdf = usarPdf;
+        CargoObrigatorioPendente = false;
         LimparAlertas();
+    }
+
+    private void AoAlterarCargoOrgao()
+    {
+        if (CargoObrigatorioPendente && !string.IsNullOrWhiteSpace(Rascunho.CargoOrgao))
+        {
+            CargoObrigatorioPendente = false;
+            MensagemErro = null;
+        }
     }
 
     private void AoSelecionarArquivo(InputFileChangeEventArgs args)
@@ -66,6 +77,13 @@ public partial class ImportarEdital : ComponentBase
     {
         LimparAlertas();
 
+        if (string.IsNullOrWhiteSpace(Rascunho.CargoOrgao))
+        {
+            CargoObrigatorioPendente = true;
+            MensagemErro = "Informe o campo Cargo / Órgão antes de extrair o PDF para que a IA filtre apenas as matérias do seu cargo.";
+            return;
+        }
+
         if (ArquivoSelecionado is null)
         {
             MensagemErro = "Selecione um arquivo PDF válido antes de extrair.";
@@ -85,7 +103,8 @@ public partial class ImportarEdital : ComponentBase
             var resultado = await ImportarEditalService.ExtrairDePdfAsync(
                 stream,
                 ArquivoSelecionado.Name,
-                ArquivoSelecionado.Size);
+                ArquivoSelecionado.Size,
+                Rascunho.CargoOrgao);
 
             AplicarRascunhoExtraido(resultado);
             EmRevisao = true;
@@ -123,6 +142,7 @@ public partial class ImportarEdital : ComponentBase
         Extraindo = true;
         try
         {
+            TextoRequest.CargoAlvo = Rascunho.CargoOrgao;
             var resultado = await ImportarEditalService.ExtrairDeTextoAsync(TextoRequest);
             AplicarRascunhoExtraido(resultado);
             EmRevisao = true;
@@ -334,6 +354,7 @@ public partial class ImportarEdital : ComponentBase
         MensagemErro = null;
         MensagemInfo = null;
         ExibirFallbackManual = false;
+        CargoObrigatorioPendente = false;
     }
 
     private static string FormatarTamanho(long bytes)

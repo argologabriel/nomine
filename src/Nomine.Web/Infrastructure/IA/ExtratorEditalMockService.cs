@@ -10,6 +10,7 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
         Stream arquivoPdf,
         string nomeArquivo,
         long tamanhoBytes,
+        string? cargoAlvo = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(nomeArquivo) ||
@@ -50,9 +51,13 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
         var nomeBase = Path.GetFileNameWithoutExtension(nomeArquivo).Replace('_', ' ').Replace('-', ' ').Trim();
         var nomeSugerido = string.IsNullOrWhiteSpace(nomeBase) ? "Concurso Importado (PDF)" : nomeBase;
 
+        var cargoSugerido = string.IsNullOrWhiteSpace(cargoAlvo)
+            ? "Analista / Cargo Geral"
+            : NormalizadorEditalExtraido.Truncar(cargoAlvo.Trim(), 150);
+
         return new EditalExtraidoDto(
             NomeConcursoSugerido: nomeSugerido,
-            CargoOrgaoSugerido: "Analista / Cargo Geral",
+            CargoOrgaoSugerido: cargoSugerido,
             BancaSugerida: "CEBRASPE",
             Materias:
             [
@@ -93,6 +98,7 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
 
     public async Task<EditalExtraidoDto> ExtrairDeTextoAsync(
         string textoConteudoProgramatico,
+        string? cargoAlvo = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(textoConteudoProgramatico))
@@ -132,7 +138,7 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
                 var (nome, peso) = ExtrairNomeEPesoMateria(texto);
                 if (!string.IsNullOrWhiteSpace(nome))
                 {
-                    materias.Add((nome, GerarSigla(nome), peso, []));
+                    materias.Add((nome, NormalizadorEditalExtraido.GerarSigla(nome), peso, []));
                 }
                 continue;
             }
@@ -157,11 +163,11 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
 
             if (ehSubtopico && materiaAtual.Topicos.Count > 0)
             {
-                materiaAtual.Topicos[^1].Subtopicos.Add(Truncar(tituloLimpo, 200));
+                materiaAtual.Topicos[^1].Subtopicos.Add(NormalizadorEditalExtraido.Truncar(tituloLimpo, 200));
             }
             else
             {
-                materiaAtual.Topicos.Add((Truncar(tituloLimpo, 200), []));
+                materiaAtual.Topicos.Add((NormalizadorEditalExtraido.Truncar(tituloLimpo, 200), []));
             }
         }
 
@@ -173,17 +179,21 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
 
         var materiasDto = materias
             .Select(m => new MateriaExtraidaDto(
-                Truncar(m.Nome, 120),
-                Truncar(m.Sigla, 15),
+                NormalizadorEditalExtraido.Truncar(m.Nome, 120),
+                NormalizadorEditalExtraido.Truncar(m.Sigla, 15),
                 Math.Clamp(m.Peso, 1, 5),
                 m.Topicos
                     .Select(t => new TopicoExtraidoDto(t.Titulo, t.Subtopicos))
                     .ToList()))
             .ToList();
 
+        var cargoSugerido = string.IsNullOrWhiteSpace(cargoAlvo)
+            ? null
+            : NormalizadorEditalExtraido.Truncar(cargoAlvo.Trim(), 150);
+
         return new EditalExtraidoDto(
             NomeConcursoSugerido: null,
-            CargoOrgaoSugerido: null,
+            CargoOrgaoSugerido: cargoSugerido,
             BancaSugerida: null,
             Materias: materiasDto);
     }
@@ -240,32 +250,6 @@ public sealed partial class ExtratorEditalMockService : IExtratorEditalService
         limpo = RegexNumeracao().Replace(limpo, string.Empty).Trim();
         return limpo;
     }
-
-    private static string GerarSigla(string nome)
-    {
-        string[] ignorar = ["DE", "DA", "DO", "DAS", "DOS", "E", "EM", "A", "O", "AS", "OS", "PARA", "COM"];
-        var palavras = nome
-            .Split([' ', '-', '/', ':'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => new string(p.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant())
-            .Where(p => p.Length > 0 && !ignorar.Contains(p))
-            .ToList();
-
-        if (palavras.Count == 0)
-        {
-            return "MAT";
-        }
-
-        if (palavras.Count == 1)
-        {
-            return palavras[0][..Math.Min(4, palavras[0].Length)];
-        }
-
-        var iniciais = string.Concat(palavras.Take(5).Select(p => p[0]));
-        return iniciais.Length >= 2 ? iniciais : palavras[0][..Math.Min(3, palavras[0].Length)];
-    }
-
-    private static string Truncar(string valor, int max) =>
-        valor.Length <= max ? valor : valor[..max].Trim();
 
     [GeneratedRegex(@"^(MAT[ÉE]RIA|DISCIPLINA)\s*:\s*", RegexOptions.IgnoreCase)]
     private static partial Regex RegexPrefixoMateria();

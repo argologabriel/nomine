@@ -6,6 +6,7 @@ public interface IImportarEditalService
         Stream arquivoPdf,
         string nomeArquivo,
         long tamanhoBytes,
+        string? cargoAlvo = null,
         CancellationToken cancellationToken = default);
 
     Task<EditalRascunhoResponse> ExtrairDeTextoAsync(

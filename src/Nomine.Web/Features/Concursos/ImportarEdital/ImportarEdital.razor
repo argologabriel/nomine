@@ -42,7 +42,7 @@
     {
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-body-tertiary fw-semibold">
-                1. Dados iniciais do concurso (opcional — podem ser ajustados na revisão)
+                1. Dados iniciais do concurso (podem ser ajustados na revisão)
             </div>
             <div class="card-body">
                 <div class="row g-3">
@@ -51,8 +51,12 @@
                         <input id="meta-nome" class="form-control" @bind="Rascunho.Nome" placeholder="Ex.: Concurso TRF 2026" />
                     </div>
                     <div class="col-12 col-md-6">
-                        <label for="meta-cargo" class="form-label">Cargo / Órgão</label>
-                        <input id="meta-cargo" class="form-control" @bind="Rascunho.CargoOrgao" placeholder="Ex.: Analista Judiciário — TRF" />
+                        <label for="meta-cargo" class="form-label">Cargo / Órgão @(ModoEntradaPdf ? "*" : string.Empty)</label>
+                        <input id="meta-cargo"
+                               class="form-control @(CargoObrigatorioPendente ? "is-invalid" : string.Empty)"
+                               @bind="Rascunho.CargoOrgao"
+                               @bind:after="AoAlterarCargoOrgao"
+                               placeholder="Ex.: Analista Judiciário — Área TI (TRF)" />
                     </div>
                     <div class="col-12 col-md-6">
                         <label for="meta-banca" class="form-label">Banca</label>
@@ -98,7 +102,7 @@
                                    accept=".pdf,application/pdf"
                                    disabled="@Extraindo" />
                         <div class="form-text">
-                            Tamanho máximo permitido: 10 MB. Em ambiente de desenvolvimento, a extração utiliza provedor Mock desacoplado.
+                            Tamanho máximo permitido: 10 MB. A extração pode levar alguns segundos dependendo do tamanho do edital.
                         </div>
                         @if (ArquivoSelecionado is not null)
                         {
