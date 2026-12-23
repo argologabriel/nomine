@@ -1,4 +1,5 @@
 using Nomine.Web.Data.Entities;
+using Nomine.Web.Features.Sessoes;
 
 namespace Nomine.Web.Features.Ciclo.RotacaoGuiada;
 
@@ -58,6 +59,11 @@ public interface IRotacaoGuiadaRepository
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<TopicoRotacaoBruto>> ObterTopicosMateriaAsync(
+        string usuarioId,
+        int materiaId,
+        CancellationToken cancellationToken = default);
+
+    Task<(IReadOnlyList<MaterialProgressoBruto> Materiais, IReadOnlyList<ResumoSessoesMaterialBruto> Resumos)> ObterMateriaisEResumosMateriaAsync(
         string usuarioId,
         int materiaId,
         CancellationToken cancellationToken = default);

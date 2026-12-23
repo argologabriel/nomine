@@ -1,0 +1,85 @@
+@page "/sessoes/registrar"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Registrar Sessão — Nomine</PageTitle>
+
+<div class="container py-4">
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparErro"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando opções de registro...
+            </div>
+        </div>
+    }
+    else if (Opcoes is null || !Opcoes.PossuiConcursoAtivo)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Nenhum concurso ativo selecionado</h1>
+                <p class="text-body-secondary mb-4">
+                    Importe um edital ou cadastre um concurso para registrar suas sessões de estudo.
+                </p>
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                    <a href="/concursos" class="btn btn-outline-primary">Meus Concursos</a>
+                </div>
+            </div>
+        </div>
+    }
+    else if (!Opcoes.PossuiTopicosFolha)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Nenhum tópico disponível no edital</h1>
+                <p class="text-body-secondary mb-4">
+                    Cadastre ao menos uma matéria e um tópico no Edital Verticalizado de <strong>@Opcoes.NomeConcurso</strong> para registrar sessões.
+                </p>
+                <a href="/edital" class="btn btn-primary">Abrir Edital Verticalizado</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 mb-0">Registrar Sessão de Estudo</h1>
+                    <span class="badge text-bg-primary">@Opcoes.NomeConcurso</span>
+                </div>
+                <p class="text-body-secondary mb-0">@Opcoes.CargoOrgao</p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/estudar" class="btn btn-outline-primary btn-sm">Ir para Estudar</a>
+                <a href="/edital" class="btn btn-outline-secondary btn-sm">Ver Edital Verticalizado</a>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h2 class="h5 mb-0">Registro detalhado ou avulso</h2>
+                <small class="text-body-secondary">
+                    Escolha um material vinculado para atualizar seu progresso automaticamente ou faça um registro rápido avulso.
+                </small>
+            </div>
+            <div class="card-body p-4">
+                <FormularioRegistroSessao Opcoes="Opcoes"
+                                          MateriaInicialId="MateriaId"
+                                          TopicoInicialId="TopicoId"
+                                          MaterialInicialId="MaterialId"
+                                          AoRegistrar="AoRegistrarSessaoAsync" />
+            </div>
+        </div>
+    }
+</div>

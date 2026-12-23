@@ -1,3 +1,6 @@
+using Nomine.Web.Features.Sessoes;
+using Nomine.Web.Features.Sessoes.GerenciarMateriais;
+
 namespace Nomine.Web.Features.Concursos.EditalVerticalizado;
 
 public sealed record MetricasNivelResponse(
@@ -16,7 +19,9 @@ public sealed record TopicoEditalResponse(
     string Titulo,
     int Ordem,
     bool EhNoFolha,
+    bool PossuiSessoesOuMateriais,
     MetricasNivelResponse Metricas,
+    IReadOnlyList<MaterialEstudoResponse> Materiais,
     IReadOnlyList<TopicoEditalResponse> Subtopicos);
 
 public sealed record MateriaEditalResponse(
@@ -44,7 +49,9 @@ public sealed record EditalDadosBrutos(
     string? Banca,
     DateOnly? DataProva,
     IReadOnlyList<MateriaBruta> Materias,
-    IReadOnlyList<TopicoBruto> Topicos);
+    IReadOnlyList<TopicoBruto> Topicos,
+    IReadOnlyList<MaterialProgressoBruto> Materiais,
+    IReadOnlyList<ResumoSessoesTopicoBruto> ResumosSessoes);
 
 public sealed record MateriaBruta(
     int Id,

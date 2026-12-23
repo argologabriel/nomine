@@ -13,6 +13,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Topico> Topicos => Set<Topico>();
     public DbSet<CicloEstudo> CiclosEstudo => Set<CicloEstudo>();
     public DbSet<BlocoCiclo> BlocosCiclo => Set<BlocoCiclo>();
+    public DbSet<MaterialEstudo> MateriaisEstudo => Set<MaterialEstudo>();
+    public DbSet<SessaoEstudo> SessoesEstudo => Set<SessaoEstudo>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

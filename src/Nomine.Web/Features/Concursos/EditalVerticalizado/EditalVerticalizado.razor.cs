@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Nomine.Web.Data.Entities;
 using Nomine.Web.Exceptions;
+using Nomine.Web.Features.Sessoes.GerenciarMateriais;
 
 namespace Nomine.Web.Features.Concursos.EditalVerticalizado;
 
@@ -9,12 +11,17 @@ public partial class EditalVerticalizado : ComponentBase
     [Inject]
     private IEditalVerticalizadoService EditalService { get; set; } = default!;
 
+    [Inject]
+    private IGerenciarMateriaisService MateriaisService { get; set; } = default!;
+
     private EditalVerticalizadoResponse? Edital { get; set; }
     private SalvarMateriaRequest RequisicaoMateria { get; set; } = new();
     private SalvarTopicoRequest RequisicaoTopico { get; set; } = new();
+    private SalvarMaterialRequest RequisicaoMaterial { get; set; } = new();
 
     private HashSet<int> MateriasExpandidas { get; } = [];
     private HashSet<int> TopicosExpandidos { get; } = [];
+    private HashSet<int> NosMateriaisAbertos { get; } = [];
 
     private string TermoBusca { get; set; } = string.Empty;
     private string TermoBuscaAplicado { get; set; } = string.Empty;
@@ -22,9 +29,12 @@ public partial class EditalVerticalizado : ComponentBase
     private bool Processando { get; set; }
     private bool ExibirFormularioMateria { get; set; }
     private bool ExibirFormularioTopico { get; set; }
+    private bool ExibirFormularioMaterial { get; set; }
     private string TituloFormularioTopico { get; set; } = "Novo tópico";
+    private string TituloFormularioMaterial { get; set; } = "Novo material";
     private int? MateriaParaExcluirId { get; set; }
     private int? TopicoParaExcluirId { get; set; }
+    private int? MaterialParaExcluirId { get; set; }
     private string? MensagemSucesso { get; set; }
     private string? MensagemErro { get; set; }
 
@@ -98,6 +108,14 @@ public partial class EditalVerticalizado : ComponentBase
         }
     }
 
+    private void AlternarMateriaisNo(int topicoId)
+    {
+        if (!NosMateriaisAbertos.Add(topicoId))
+        {
+            NosMateriaisAbertos.Remove(topicoId);
+        }
+    }
+
     private void ExpandirTudo()
     {
         if (Edital is null)
@@ -122,6 +140,7 @@ public partial class EditalVerticalizado : ComponentBase
     {
         MateriasExpandidas.Clear();
         TopicosExpandidos.Clear();
+        NosMateriaisAbertos.Clear();
     }
 
     private void AbrirNovaMateria()
@@ -129,6 +148,7 @@ public partial class EditalVerticalizado : ComponentBase
         LimparAlertas();
         CancelarExclusoes();
         ExibirFormularioTopico = false;
+        ExibirFormularioMaterial = false;
         RequisicaoMateria = new SalvarMateriaRequest { Peso = 3 };
         ExibirFormularioMateria = true;
     }
@@ -138,6 +158,7 @@ public partial class EditalVerticalizado : ComponentBase
         LimparAlertas();
         CancelarExclusoes();
         ExibirFormularioTopico = false;
+        ExibirFormularioMaterial = false;
         RequisicaoMateria = new SalvarMateriaRequest
         {
             Id = materia.Id,
@@ -153,6 +174,7 @@ public partial class EditalVerticalizado : ComponentBase
         LimparAlertas();
         CancelarExclusoes();
         ExibirFormularioMateria = false;
+        ExibirFormularioMaterial = false;
         TituloFormularioTopico = $"Novo tópico em {materia.Nome}";
         RequisicaoTopico = new SalvarTopicoRequest
         {
@@ -168,6 +190,7 @@ public partial class EditalVerticalizado : ComponentBase
         LimparAlertas();
         CancelarExclusoes();
         ExibirFormularioMateria = false;
+        ExibirFormularioMaterial = false;
         TituloFormularioTopico = $"Novo subtópico em \"{topicoPai.Titulo}\"";
         RequisicaoTopico = new SalvarTopicoRequest
         {
@@ -184,6 +207,7 @@ public partial class EditalVerticalizado : ComponentBase
         LimparAlertas();
         CancelarExclusoes();
         ExibirFormularioMateria = false;
+        ExibirFormularioMaterial = false;
         TituloFormularioTopico = topico.TopicoPaiId.HasValue ? "Editar subtópico" : "Editar tópico";
         RequisicaoTopico = new SalvarTopicoRequest
         {
@@ -195,10 +219,48 @@ public partial class EditalVerticalizado : ComponentBase
         ExibirFormularioTopico = true;
     }
 
+    private void AbrirNovoMaterial(TopicoEditalResponse noFolha)
+    {
+        LimparAlertas();
+        CancelarExclusoes();
+        ExibirFormularioMateria = false;
+        ExibirFormularioTopico = false;
+        TituloFormularioMaterial = $"Novo material em \"{noFolha.Titulo}\"";
+        RequisicaoMaterial = new SalvarMaterialRequest
+        {
+            TopicoId = noFolha.Id,
+            Tipo = TipoMaterialEstudo.Teoria,
+            TotalUnidades = 30
+        };
+        ExibirFormularioMaterial = true;
+        NosMateriaisAbertos.Add(noFolha.Id);
+    }
+
+    private void AbrirEditarMaterial(TopicoEditalResponse noFolha, MaterialEstudoResponse material)
+    {
+        LimparAlertas();
+        CancelarExclusoes();
+        ExibirFormularioMateria = false;
+        ExibirFormularioTopico = false;
+        TituloFormularioMaterial = $"Editar material em \"{noFolha.Titulo}\"";
+        RequisicaoMaterial = new SalvarMaterialRequest
+        {
+            Id = material.Id,
+            TopicoId = noFolha.Id,
+            Tipo = material.Tipo,
+            Nome = material.Nome,
+            TotalUnidades = material.TotalUnidades,
+            UrlExterna = material.UrlExterna
+        };
+        ExibirFormularioMaterial = true;
+        NosMateriaisAbertos.Add(noFolha.Id);
+    }
+
     private void FecharFormularios()
     {
         ExibirFormularioMateria = false;
         ExibirFormularioTopico = false;
+        ExibirFormularioMaterial = false;
     }
 
     private async Task SalvarMateriaAsync()
@@ -214,15 +276,7 @@ public partial class EditalVerticalizado : ComponentBase
             await CarregarEditalAsync();
             MensagemSucesso = eraEdicao ? "Matéria atualizada com sucesso." : "Matéria adicionada com sucesso.";
         }
-        catch (RegraNegocioException ex)
-        {
-            MensagemErro = ex.Message;
-        }
-        catch (RecursoNaoEncontradoException ex)
-        {
-            MensagemErro = ex.Message;
-        }
-        catch (AcessoNegadoException ex)
+        catch (Exception ex) when (ex is RegraNegocioException or RecursoNaoEncontradoException or AcessoNegadoException)
         {
             MensagemErro = ex.Message;
         }
@@ -248,15 +302,32 @@ public partial class EditalVerticalizado : ComponentBase
                 ? (ehSubtopico ? "Subtópico atualizado com sucesso." : "Tópico atualizado com sucesso.")
                 : (ehSubtopico ? "Subtópico adicionado com sucesso." : "Tópico adicionado com sucesso.");
         }
-        catch (RegraNegocioException ex)
+        catch (Exception ex) when (ex is RegraNegocioException or RecursoNaoEncontradoException or AcessoNegadoException)
         {
             MensagemErro = ex.Message;
         }
-        catch (RecursoNaoEncontradoException ex)
+        finally
         {
-            MensagemErro = ex.Message;
+            Processando = false;
         }
-        catch (AcessoNegadoException ex)
+    }
+
+    private async Task SalvarMaterialAsync()
+    {
+        LimparAlertas();
+        Processando = true;
+        var eraEdicao = RequisicaoMaterial.Id.HasValue;
+        var topicoId = RequisicaoMaterial.TopicoId;
+
+        try
+        {
+            await MateriaisService.SalvarMaterialAsync(RequisicaoMaterial);
+            ExibirFormularioMaterial = false;
+            NosMateriaisAbertos.Add(topicoId);
+            await CarregarEditalAsync();
+            MensagemSucesso = eraEdicao ? "Material atualizado com sucesso." : "Material adicionado com sucesso.";
+        }
+        catch (Exception ex) when (ex is RegraNegocioException or RecursoNaoEncontradoException or AcessoNegadoException)
         {
             MensagemErro = ex.Message;
         }
@@ -270,6 +341,7 @@ public partial class EditalVerticalizado : ComponentBase
     {
         LimparAlertas();
         TopicoParaExcluirId = null;
+        MaterialParaExcluirId = null;
         MateriaParaExcluirId = materiaId;
     }
 
@@ -277,13 +349,23 @@ public partial class EditalVerticalizado : ComponentBase
     {
         LimparAlertas();
         MateriaParaExcluirId = null;
+        MaterialParaExcluirId = null;
         TopicoParaExcluirId = topicoId;
+    }
+
+    private void SolicitarExclusaoMaterial(int materialId)
+    {
+        LimparAlertas();
+        MateriaParaExcluirId = null;
+        TopicoParaExcluirId = null;
+        MaterialParaExcluirId = materialId;
     }
 
     private void CancelarExclusoes()
     {
         MateriaParaExcluirId = null;
         TopicoParaExcluirId = null;
+        MaterialParaExcluirId = null;
     }
 
     private async Task ConfirmarExclusaoMateriaAsync(int materiaId)
@@ -298,11 +380,7 @@ public partial class EditalVerticalizado : ComponentBase
             await CarregarEditalAsync();
             MensagemSucesso = "Matéria excluída com sucesso.";
         }
-        catch (RecursoNaoEncontradoException ex)
-        {
-            MensagemErro = ex.Message;
-        }
-        catch (AcessoNegadoException ex)
+        catch (Exception ex) when (ex is RecursoNaoEncontradoException or AcessoNegadoException)
         {
             MensagemErro = ex.Message;
         }
@@ -321,14 +399,33 @@ public partial class EditalVerticalizado : ComponentBase
         {
             await EditalService.ExcluirTopicoAsync(topicoId);
             TopicoParaExcluirId = null;
+            NosMateriaisAbertos.Remove(topicoId);
             await CarregarEditalAsync();
             MensagemSucesso = "Item excluído com sucesso.";
         }
-        catch (RecursoNaoEncontradoException ex)
+        catch (Exception ex) when (ex is RecursoNaoEncontradoException or AcessoNegadoException)
         {
             MensagemErro = ex.Message;
         }
-        catch (AcessoNegadoException ex)
+        finally
+        {
+            Processando = false;
+        }
+    }
+
+    private async Task ConfirmarExclusaoMaterialAsync(int materialId)
+    {
+        LimparAlertas();
+        Processando = true;
+
+        try
+        {
+            await MateriaisService.ExcluirMaterialAsync(materialId);
+            MaterialParaExcluirId = null;
+            await CarregarEditalAsync();
+            MensagemSucesso = "Material excluído com sucesso.";
+        }
+        catch (Exception ex) when (ex is RecursoNaoEncontradoException or AcessoNegadoException)
         {
             MensagemErro = ex.Message;
         }
@@ -342,6 +439,16 @@ public partial class EditalVerticalizado : ComponentBase
     {
         MensagemErro = null;
         MensagemSucesso = null;
+    }
+
+    private static string FormatarResumoMaterial(MaterialEstudoResponse material)
+    {
+        if (material.Tipo == TipoMaterialEstudo.Teoria)
+        {
+            return $"{material.UnidadesConcluidas} de {material.TotalUnidades} páginas/aulas ({material.PercentualConclusao:0.#}%)";
+        }
+
+        return $"{material.UnidadesConcluidas} de {material.TotalUnidades} questões ({material.PercentualConclusao:0.#}% concluído • {material.TaxaAcertoPercentual:0.#}% de acerto)";
     }
 
     private static string FormatarTempo(int minutos)

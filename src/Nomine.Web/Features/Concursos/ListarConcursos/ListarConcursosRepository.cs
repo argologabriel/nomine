@@ -172,6 +172,14 @@ public sealed class ListarConcursosRepository(IDbContextFactory<ApplicationDbCon
             .Where(c => c.ConcursoId == concursoId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        await context.SessoesEstudo
+            .Where(s => s.ConcursoId == concursoId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        await context.MateriaisEstudo
+            .Where(m => m.Topico.Materia.ConcursoId == concursoId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         await context.Topicos
             .Where(t => t.Materia.ConcursoId == concursoId && t.TopicoPaiId != null)
             .ExecuteDeleteAsync(cancellationToken);

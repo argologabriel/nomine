@@ -1,3 +1,5 @@
+using Nomine.Web.Features.Sessoes.GerenciarMateriais;
+
 namespace Nomine.Web.Features.Ciclo.RotacaoGuiada;
 
 public enum MotivoIndisponibilidadeRotacao
@@ -23,7 +25,15 @@ public sealed record TopicoSugeridoResponse(
     int? TopicoPaiId,
     string? TopicoPaiTitulo,
     string Titulo,
-    string CaminhoExibicao);
+    string CaminhoExibicao,
+    IReadOnlyList<MaterialEstudoResponse> Materiais,
+    int? MaterialSugeridoId)
+{
+    public MaterialEstudoResponse? MaterialSugerido =>
+        MaterialSugeridoId.HasValue
+            ? Materiais.FirstOrDefault(m => m.Id == MaterialSugeridoId.Value)
+            : null;
+}
 
 public sealed record ProximoBlocoFilaResponse(
     int BlocoId,
@@ -36,6 +46,7 @@ public sealed record ProximoBlocoFilaResponse(
 
 public sealed record RotacaoGuiadaResponse(
     bool PossuiConcursoAtivo,
+    int? ConcursoId,
     string? NomeConcurso,
     string? CargoOrgao,
     bool PossuiCicloDisponivel,

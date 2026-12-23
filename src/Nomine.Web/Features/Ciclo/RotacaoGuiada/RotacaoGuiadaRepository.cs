@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nomine.Web.Data;
 using Nomine.Web.Data.Entities;
+using Nomine.Web.Features.Sessoes;
 
 namespace Nomine.Web.Features.Ciclo.RotacaoGuiada;
 
@@ -248,6 +249,51 @@ public sealed class RotacaoGuiadaRepository(IDbContextFactory<ApplicationDbConte
             .ThenBy(t => t.Id)
             .Select(t => new TopicoRotacaoBruto(t.Id, t.TopicoPaiId, t.Titulo, t.Ordem))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(IReadOnlyList<MaterialProgressoBruto> Materiais, IReadOnlyList<ResumoSessoesMaterialBruto> Resumos)> ObterMateriaisEResumosMateriaAsync(
+        string usuarioId,
+        int materiaId,
+        CancellationToken cancellationToken = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var materiais = await context.MateriaisEstudo
+            .AsNoTracking()
+            .Where(m => m.Topico.MateriaId == materiaId && m.Topico.Materia.Concurso.UsuarioId == usuarioId)
+            .OrderBy(m => m.Ordem)
+            .ThenBy(m => m.Id)
+            .Select(m => new MaterialProgressoBruto(
+                m.Id,
+                m.TopicoId,
+                m.Tipo,
+                m.Nome,
+                m.TotalUnidades,
+                m.UrlExterna,
+                m.Ordem))
+            .ToListAsync(cancellationToken);
+
+        if (materiais.Count == 0)
+        {
+            return ([], []);
+        }
+
+        var materiaisIds = materiais.Select(m => m.Id).ToList();
+        var resumos = await context.SessoesEstudo
+            .AsNoTracking()
+            .Where(s => s.MaterialEstudoId.HasValue
+                && materiaisIds.Contains(s.MaterialEstudoId.Value)
+                && s.Concurso.UsuarioId == usuarioId)
+            .GroupBy(s => s.MaterialEstudoId!.Value)
+            .Select(g => new ResumoSessoesMaterialBruto(
+                g.Key,
+                g.Sum(s => s.DuracaoMinutos),
+                g.Max(s => s.PaginaFinal),
+                g.Sum(s => s.QuestoesFeitas ?? 0),
+                g.Sum(s => s.QuestoesAcertadas ?? 0)))
+            .ToListAsync(cancellationToken);
+
+        return (materiais, resumos);
     }
 
     public async Task<bool> AvancarBlocoAsync(

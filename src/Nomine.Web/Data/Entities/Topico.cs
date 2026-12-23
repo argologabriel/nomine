@@ -11,4 +11,6 @@ public sealed class Topico
     public Materia Materia { get; set; } = null!;
     public Topico? TopicoPai { get; set; }
     public ICollection<Topico> Subtopicos { get; set; } = [];
+    public ICollection<MaterialEstudo> Materiais { get; set; } = [];
+    public ICollection<SessaoEstudo> Sessoes { get; set; } = [];
 }

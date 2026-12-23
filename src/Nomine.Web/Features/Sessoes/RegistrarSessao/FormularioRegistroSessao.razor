@@ -1,0 +1,209 @@
+@using Nomine.Web.Data.Entities
+@using Nomine.Web.Features.Sessoes.GerenciarMateriais
+
+@if (!string.IsNullOrWhiteSpace(MensagemErro))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @MensagemErro
+        <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(MensagemAviso))
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        @MensagemAviso
+        <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @MensagemSucesso
+        <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+    </div>
+}
+
+@if (OpcoesEfetivas is null || !OpcoesEfetivas.PossuiConcursoAtivo || !OpcoesEfetivas.PossuiTopicosFolha)
+{
+    <div class="text-body-secondary small">
+        Cadastre matérias e tópicos no Edital Verticalizado para registrar sessões de estudo.
+    </div>
+}
+else
+{
+    <EditForm Model="Requisicao" OnValidSubmit="SalvarAsync">
+        <DataAnnotationsValidator />
+
+        @if (!UsandoContextoFixo)
+        {
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-6">
+                    <label for="reg-materia" class="form-label">Matéria</label>
+                    <select id="reg-materia"
+                            class="form-select"
+                            value="@Requisicao.MateriaId"
+                            disabled="@Salvando"
+                            @onchange="AoAlterarMateria">
+                        @foreach (var materia in MateriasComTopicos)
+                        {
+                            <option value="@materia.Id">@materia.Sigla — @materia.Nome</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label for="reg-topico" class="form-label">Tópico / Subtópico (nó folha)</label>
+                    <select id="reg-topico"
+                            class="form-select"
+                            value="@Requisicao.TopicoId"
+                            disabled="@Salvando"
+                            @onchange="AoAlterarTopico">
+                        @foreach (var topico in TopicosFolhaMateriaAtual)
+                        {
+                            <option value="@topico.Id">@topico.CaminhoExibicao</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        }
+
+        <div class="mb-3">
+            <label for="reg-material" class="form-label">Material ou registro avulso</label>
+            <select id="reg-material"
+                    class="form-select"
+                    value="@(Requisicao.MaterialEstudoId?.ToString() ?? string.Empty)"
+                    disabled="@Salvando"
+                    @onchange="AoAlterarMaterial">
+                @if (MateriaisTopicoAtual.Count > 0)
+                {
+                    <optgroup label="Materiais vinculados ao tópico">
+                        @foreach (var material in MateriaisTopicoAtual)
+                        {
+                            <option value="@material.Id">@FormatarRotuloMaterial(material)</option>
+                        }
+                    </optgroup>
+                }
+                <option value="">Registro rápido / avulso (sem material)</option>
+            </select>
+        </div>
+
+        @if (MaterialSelecionado is not null)
+        {
+            <div class="p-3 bg-body-tertiary border rounded-3 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="fw-semibold">
+                        @MaterialSelecionado.Nome
+                    </div>
+                    <span class="badge @(MaterialSelecionado.Tipo == TipoMaterialEstudo.Teoria ? "text-bg-primary" : "text-bg-info")">
+                        @(MaterialSelecionado.Tipo == TipoMaterialEstudo.Teoria ? "Teoria (PDF / Aula)" : "Caderno de Questões")
+                    </span>
+                </div>
+
+                @if (MaterialSelecionado.Tipo == TipoMaterialEstudo.Teoria)
+                {
+                    <div class="small text-body-secondary mb-2">
+                        Progresso atual: <strong>@MaterialSelecionado.UnidadesConcluidas de @MaterialSelecionado.TotalUnidades</strong> páginas/aulas
+                        (@MaterialSelecionado.PercentualConclusao.ToString("0.#")%)
+                    </div>
+                }
+                else
+                {
+                    <div class="small text-body-secondary mb-2">
+                        Acumulado: <strong>@MaterialSelecionado.UnidadesConcluidas de @MaterialSelecionado.TotalUnidades</strong> questões
+                        (@MaterialSelecionado.PercentualConclusao.ToString("0.#")% concluído • @MaterialSelecionado.TaxaAcertoPercentual.ToString("0.#")% de acerto)
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(MaterialSelecionado.UrlExterna))
+                    {
+                        <div class="small mb-2">
+                            <a href="@MaterialSelecionado.UrlExterna" target="_blank" rel="noopener noreferrer">
+                                Abrir caderno externo ↗
+                            </a>
+                        </div>
+                    }
+                }
+
+                <div class="progress" style="height: 6px;">
+                    <div class="progress-bar @(MaterialSelecionado.Concluido ? "bg-success" : "bg-primary")"
+                         style="width: @MaterialSelecionado.PercentualConclusao.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="mb-3">
+                <label class="form-label d-block">Tipo de atividade (avulso)</label>
+                <div class="btn-group flex-wrap" role="group" aria-label="Tipo de atividade">
+                    @foreach (var tipo in TiposAtividadeDisponiveis)
+                    {
+                        var selecionado = Requisicao.TipoAtividade == tipo;
+                        <button type="button"
+                                class="btn btn-sm @(selecionado ? "btn-primary" : "btn-outline-secondary")"
+                                disabled="@Salvando"
+                                @onclick="() => SelecionarTipoAtividade(tipo)">
+                            @FormatarTipoAtividade(tipo)
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="row g-3 mb-3">
+            @if (MaterialSelecionado?.Tipo == TipoMaterialEstudo.Teoria)
+            {
+                <div class="col-6 col-md-3">
+                    <label for="reg-pag-ini" class="form-label">Página/aula inicial</label>
+                    <InputNumber id="reg-pag-ini" class="form-control" @bind-Value="Requisicao.PaginaInicial" min="0" max="@MaterialSelecionado.TotalUnidades" disabled="@Salvando" />
+                    <ValidationMessage For="() => Requisicao.PaginaInicial" class="text-danger small mt-1" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="reg-pag-fim" class="form-label">Página/aula final</label>
+                    <InputNumber id="reg-pag-fim" class="form-control" @bind-Value="Requisicao.PaginaFinal" min="1" max="@MaterialSelecionado.TotalUnidades" disabled="@Salvando" />
+                    <ValidationMessage For="() => Requisicao.PaginaFinal" class="text-danger small mt-1" />
+                </div>
+            }
+            else if (ExibirCamposQuestoes)
+            {
+                <div class="col-6 col-md-3">
+                    <label for="reg-q-feitas" class="form-label">Questões feitas</label>
+                    <InputNumber id="reg-q-feitas" class="form-control" @bind-Value="Requisicao.QuestoesFeitas" min="1" disabled="@Salvando" />
+                    <ValidationMessage For="() => Requisicao.QuestoesFeitas" class="text-danger small mt-1" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="reg-q-acertos" class="form-label">Acertos</label>
+                    <InputNumber id="reg-q-acertos" class="form-control" @bind-Value="Requisicao.QuestoesAcertadas" min="0" disabled="@Salvando" />
+                    <ValidationMessage For="() => Requisicao.QuestoesAcertadas" class="text-danger small mt-1" />
+                </div>
+            }
+
+            <div class="col-6 col-md-3">
+                <label for="reg-tempo" class="form-label">Tempo (minutos)</label>
+                <InputNumber id="reg-tempo" class="form-control" @bind-Value="Requisicao.DuracaoMinutos" min="1" max="1440" disabled="@Salvando" />
+                <ValidationMessage For="() => Requisicao.DuracaoMinutos" class="text-danger small mt-1" />
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label for="reg-data" class="form-label">Data da sessão</label>
+                <InputDate id="reg-data" class="form-control" @bind-Value="Requisicao.DataSessao" max="@HojeIso" disabled="@Salvando" />
+                <ValidationMessage For="() => Requisicao.DataSessao" class="text-danger small mt-1" />
+            </div>
+        </div>
+
+        @if (ExibirOpcaoConcluirBloco && BlocoCicloIdParaConcluir.HasValue)
+        {
+            <div class="form-check mb-3">
+                <InputCheckbox id="reg-concluir-bloco" class="form-check-input" @bind-Value="Requisicao.ConcluirBlocoCiclo" disabled="@Salvando" />
+                <label class="form-check-label" for="reg-concluir-bloco">
+                    Concluir bloco e avançar ciclo ao salvar
+                </label>
+            </div>
+        }
+
+        <div class="d-flex flex-wrap justify-content-end gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@Salvando">
+                @(Salvando ? "Registrando..." : "Registrar sessão")
+            </button>
+        </div>
+    </EditForm>
+}

@@ -31,7 +31,7 @@ public interface IEditalVerticalizadoRepository
         int materiaId,
         CancellationToken cancellationToken = default);
 
-    Task<(bool Encontrado, int? TopicoPaiDoPaiId)> ObterInfoTopicoPaiAsync(
+    Task<(bool Encontrado, int? TopicoPaiDoPaiId, bool PossuiMateriaisOuSessoes)> ObterInfoTopicoPaiAsync(
         string usuarioId,
         int materiaId,
         int topicoPaiId,

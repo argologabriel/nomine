@@ -1,0 +1,50 @@
+# Tasks
+
+## 1. Modelo de Dados, Configurações Fluent API e Migration
+
+- [x] 1.1 Criar os enums `TipoMaterialEstudo` (`Teoria`, `CadernoQuestoes`) e `TipoAtividadeEstudo` (`Teoria`, `Questoes`, `Revisao`, `LeiSeca`) e as entidades `MaterialEstudo` e `SessaoEstudo` em `src/Nomine.Web/Data/Entities/`, atualizando navegações em `Topico`, `Concurso` e adicionando os `DbSet`s em `ApplicationDbContext`; verificar que `dotnet build src/Nomine.slnx` compila sem erros.
+- [x] 1.2 Criar `MaterialEstudoConfiguration` e `SessaoEstudoConfiguration` em `src/Nomine.Web/Data/Configurations/` com limites de tamanho, obrigatoriedade, índices (`IX_MateriaisEstudo_TopicoId_Ordem`, `IX_SessoesEstudo_ConcursoId_TopicoId`, `IX_SessoesEstudo_ConcursoId_DataSessao`, `IX_SessoesEstudo_MaterialEstudoId`) e políticas `DeleteBehavior.Restrict` nas FKs de `SessaoEstudo` para evitar *multiple cascade paths* no SQL Server; verificar compilação com `dotnet build src/Nomine.slnx`.
+- [x] 1.3 Gerar a migration EF Core (`dotnet ef migrations add AdicionarMateriaisESessoesEstudo --project src/Nomine.Web`) e aplicar no SQL Server local (`dotnet ef database update --project src/Nomine.Web`), confirmando criação das tabelas e índices sem erros de chave estrangeira.
+- [x] 1.4 Atualizar as exclusões transacionais em `ListarConcursosRepository.ExcluirAsync`, `EditalVerticalizadoRepository.ExcluirMateriaAsync` e `EditalVerticalizadoRepository.ExcluirTopicoAsync` para remover primeiro `SessoesEstudo` e `MateriaisEstudo` do escopo antes de excluir tópicos, matérias ou concurso; verificar que o projeto compila e as exclusões em cascata respeitam o isolamento por `UsuarioId`.
+
+## 2. Cálculo de Progresso e Métricas (`CalculadorMetricasEstudo`)
+
+- [x] 2.1 Implementar `src/Nomine.Web/Features/Sessoes/CalculadorMetricasEstudo.cs` com funções puras para calcular progresso de material de teoria (maior página final alcançada sem regressão em releituras), progresso de caderno de questões (soma acumulada de feitas/acertadas, exibição real acima da meta e percentual visual limitado a 100%) e consolidação hierárquica (tempo, questões, taxa de acerto ponderada e média de conclusão de materiais); verificar compilação com `dotnet build src/Nomine.slnx`.
+
+## 3. Fatia de Gestão de Materiais (`Features/Sessoes/GerenciarMateriais`)
+
+- [x] 3.1 Criar `SalvarMaterialRequest` (com DataAnnotations em português) e `MaterialEstudoResponse` (`sealed record`) em `src/Nomine.Web/Features/Sessoes/GerenciarMateriais/`; verificar compilação e cobertura de todos os campos de teoria e caderno de questões.
+- [x] 3.2 Implementar `IGerenciarMateriaisRepository` e `GerenciarMateriaisRepository` usando `IDbContextFactory<ApplicationDbContext>` e `AsNoTracking()` nas leituras, com listagem por tópico com projeção agregada das sessões, validação de nó folha e propriedade por `UsuarioId`, persistência (criar/editar) e exclusão transacional desvinculando `MaterialEstudoId = null` nas sessões associadas; verificar compilação e ausência de N+1.
+- [x] 3.3 Implementar `IGerenciarMateriaisService` e `GerenciarMateriaisService` validando nó folha (bloqueando tópico pai com subtópicos), nome, total de páginas/meta (> 0), imutabilidade do `Tipo` na edição, bloqueio de redução de `TotalUnidades` abaixo da maior página já alcançada em `Teoria`, URL externa HTTP/HTTPS opcional e propriedade por `UsuarioId`, lançando `RegraNegocioException` ou `RecursoNaoEncontradoException`, e registrar Service/Repository como `Scoped` em `Program.cs`; verificar compilação com `dotnet build src/Nomine.slnx`.
+
+## 4. Fatia de Registro de Sessões (`Features/Sessoes/RegistrarSessao`)
+
+- [x] 4.1 Criar `RegistrarSessaoRequest` (DataAnnotations em português), `RegistrarSessaoResponse` e `OpcoesRegistroSessaoResponse` em `src/Nomine.Web/Features/Sessoes/RegistrarSessao/`; verificar compilação.
+- [x] 4.2 Implementar `IRegistrarSessaoRepository` e `RegistrarSessaoRepository` usando `IDbContextFactory<ApplicationDbContext>` com carregamento em lote (`AsNoTracking`) das matérias, nós folha e materiais com progresso derivado do concurso ativo, validação de pertencimento (`UsuarioId`, concurso ativo, nó folha e vínculo material-tópico) e persistência da `SessaoEstudo`; verificar compilação e ausência de N+1.
+- [x] 4.3 Implementar `IRegistrarSessaoService` e `RegistrarSessaoService` cobrindo registro vinculado a material de teoria (pré-preenchimento da última página, bloqueio de página final > total cadastrado ou < inicial), caderno de questões (feitas > 0, 0 <= acertos <= feitas), registro avulso (`Teoria`, `Questoes`, `Revisao`, `LeiSeca`), validação contra data futura, avanço opcional do bloco do ciclo via `IRotacaoGuiadaService` com tratamento resiliente caso o bloco não esteja mais ativo (retornando `BlocoCicloAvancado = false` e `AvisoCiclo` sem falhar a sessão já salva), e registrar Service/Repository em `Program.cs`; verificar compilação com `dotnet build src/Nomine.slnx`.
+- [x] 4.4 Implementar o componente reutilizável `FormularioRegistroSessao.razor` / `.razor.cs` (somente Bootstrap 5.3, consumindo apenas `IRegistrarSessaoService`, pré-preenchendo página inicial ao selecionar material de teoria, aceitando tempo vindo do cronômetro com edição manual livre e permitindo concluir em até 3 interações após selecionar a atividade) e a página dedicada `RegistrarSessao.razor` / `.razor.cs` em `/sessoes/registrar` protegida com `@attribute [Authorize]` (com estados vazios orientativos quando não houver concurso ativo ou nós folha, suporte a query params `?materiaId=&topicoId=&materialId=` e atalho em `NavMenu.razor`); verificar compilação com `dotnet build src/Nomine.slnx`.
+
+## 5. Cronômetro Auxiliar Client-Side (`CronometroEstudo`)
+
+- [x] 5.1 Criar o módulo JavaScript puro `src/Nomine.Web/wwwroot/js/cronometroEstudo.js` com cálculo por timestamps (`Date.now()`), controles Iniciar, Pausar, Reiniciar e Finalizar, atualização local do visor e da barra de progresso frente à meta do bloco sem chamadas contínuas ao servidor, e persistência defensiva em `localStorage` por chave; verificar sintaxe e isolamento de instâncias.
+- [x] 5.2 Criar o componente Blazor `src/Nomine.Web/Components/Shared/CronometroEstudo.razor` / `.razor.cs` (Bootstrap 5.3 + JS Interop com `IAsyncDisposable`) exibindo tempo decorrido, meta do bloco e botão explícito "Finalizar e usar tempo" (desabilitado enquanto tempo decorrido for `00:00:00`) que dispara `EventCallback<int>` com os minutos cronometrados somente ao confirmar; verificar compilação com `dotnet build src/Nomine.slnx`.
+
+## 6. Integração com Edital Verticalizado (`/edital`)
+
+- [x] 6.1 Atualizar `EditalVerticalizadoRepository` e `EditalVerticalizadoService` para carregar materiais e projeções agregadas (`GroupBy` em SQL por `TopicoId` e `MaterialEstudoId`) em lote via `IDbContextFactory`, calcular métricas reais hierárquicas (Subtópico → Tópico → Matéria → Concurso) com `CalculadorMetricasEstudo`, popular os materiais dos nós folha no `EditalVerticalizadoResponse` e bloquear a criação de subtópico em `SalvarTopicoAsync` quando o tópico pai já possuir materiais ou sessões vinculados; verificar compilação com `dotnet build src/Nomine.slnx`.
+- [x] 6.2 Atualizar `EditalVerticalizado.razor` / `.razor.cs` (injetando `IGerenciarMateriaisService`) para exibir as métricas reais consolidadas, oferecer painel expansível de materiais em cada nó folha (com progresso de páginas/questões, barra visual limitada a 100%, link externo de caderno, cadastro/edição/exclusão com confirmação e atalho direto para `/sessoes/registrar`) e sinalizar/bloquear `+ Subtópico` quando o nó folha já tiver materiais ou sessões; verificar compilação com `dotnet build src/Nomine.slnx`.
+
+## 7. Integração com Rotação Guiada (`/estudar`)
+
+- [x] 7.1 Atualizar `RotacaoGuiadaRepository`, `RotacaoGuiadaService` e `EstudarResponse` para carregar em lote os materiais e sessões agregadas dos nós folha da matéria do bloco atual, priorizar na sugestão o primeiro nó folha e o primeiro material com conclusão < 100% e atualizar os materiais disponíveis ao trocar de tópico folha; verificar compilação com `dotnet build src/Nomine.slnx`.
+- [x] 7.2 Atualizar `Estudar.razor` / `.razor.cs` para exibir o material pendente sugerido com barra de progresso, embutir `<CronometroEstudo>` configurado com a meta do bloco atual e embutir `<FormularioRegistroSessao>` pré-selecionado para a matéria, tópico e material atuais, transferindo o tempo ao finalizar o cronômetro e recarregando a rotação imediatamente após registrar a sessão (avançando o bloco quando a opção "Concluir bloco e avançar ciclo" estiver marcada); verificar compilação com `dotnet build src/Nomine.slnx`.
+
+## 8. Verificação Integrada e Revisão Final
+
+- [x] 8.1 Executar `dotnet build src/Nomine.slnx` e validar manualmente o fluxo ponta a ponta na aplicação em execução (`dotnet run --project src/Nomine.Web`): cadastro/edição/exclusão de materiais de teoria e caderno de questões em nós folha no `/edital`, bloqueio de subtópico em nó com materiais/sessões, registro de teoria (incluindo releitura sem regressão), registro parcial e acima da meta em caderno de questões (total real + barra em 100%), registro avulso (Revisão/Lei Seca/Questões), cronômetro client-side com reload e transferência de tempo no `/estudar`, avanço opcional de bloco, conferência das métricas reais consolidadas no `/edital` e checagem visual responsiva (mobile/tablet — `RNF-02`) em `/sessoes/registrar` e `/estudar`.
+- [x] 8.2 Revisar conformidade arquitetural com `openspec/project.md` (nenhum acesso direto a `DbContext`/Repository em `.razor`/`.razor.cs`, isolamento por `UsuarioId` em todas as novas queries/comandos, ausência de bibliotecas JS externas e mensagens/domínio em português) e validar a change com `openspec validate materiais-e-registros-sessoes --strict`.
+
+## Workflow follow-up
+
+- Revisar a change com a skill `change-review` antes de iniciar a implementação e antes do arquivamento.
+- Arquivar a change (`openspec archive`) após a implementação e validação estarem concluídas, sincronizando as specs em `openspec/specs/`.

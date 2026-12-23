@@ -2,6 +2,10 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 
+@using System.Globalization
+@using Nomine.Web.Data.Entities
+@using Nomine.Web.Features.Sessoes.RegistrarSessao
+
 <PageTitle>Estudar — Nomine</PageTitle>
 
 <div class="container py-4">
@@ -81,7 +85,7 @@
 
         <div class="row g-4">
             <div class="col-12 col-lg-8">
-                <div class="card shadow-sm border-primary">
+                <div class="card shadow-sm border-primary mb-4">
                     <div class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
                         <div class="d-flex align-items-center gap-2">
                             <span class="badge text-bg-light text-primary">Bloco atual (#@Rotacao.BlocoAtual.OrdemNaFila)</span>
@@ -131,6 +135,53 @@
                                         </select>
                                     </div>
                                 }
+
+                                @if (TopicoSelecionado.MaterialSugerido is { } materialSugerido)
+                                {
+                                    <div class="mt-3 pt-3 border-top">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                            <span class="small fw-semibold text-uppercase text-body-secondary">
+                                                Próximo material pendente
+                                            </span>
+                                            <span class="badge @(materialSugerido.Tipo == TipoMaterialEstudo.Teoria ? "text-bg-primary" : "text-bg-info")">
+                                                @(materialSugerido.Tipo == TipoMaterialEstudo.Teoria ? "Teoria" : "Caderno de Questões")
+                                            </span>
+                                        </div>
+                                        <div class="fw-semibold">@materialSugerido.Nome</div>
+                                        <div class="small text-body-secondary mb-2">
+                                            @if (materialSugerido.Tipo == TipoMaterialEstudo.Teoria)
+                                            {
+                                                <span>@materialSugerido.UnidadesConcluidas de @materialSugerido.TotalUnidades páginas/aulas (@materialSugerido.PercentualConclusao.ToString("0.#")%)</span>
+                                            }
+                                            else
+                                            {
+                                                <span>@materialSugerido.UnidadesConcluidas de @materialSugerido.TotalUnidades questões (@materialSugerido.PercentualConclusao.ToString("0.#")% concluído • @materialSugerido.TaxaAcertoPercentual.ToString("0.#")% acerto)</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(materialSugerido.UrlExterna))
+                                            {
+                                                <span> • </span>
+                                                <a href="@materialSugerido.UrlExterna" target="_blank" rel="noopener noreferrer">Abrir caderno ↗</a>
+                                            }
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar bg-primary"
+                                                 style="width: @materialSugerido.PercentualConclusao.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                                        </div>
+                                    </div>
+                                }
+                                else if (TopicoSelecionado.Materiais.Count > 0)
+                                {
+                                    <div class="mt-3 pt-3 border-top small text-success fw-medium">
+                                        Todos os materiais cadastrados neste tópico já atingiram 100% de conclusão.
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="mt-3 pt-3 border-top small text-body-secondary">
+                                        Nenhum material vinculado a este tópico. Você pode registrar um estudo avulso abaixo ou
+                                        <a href="/edital">vincular materiais no Edital Verticalizado</a>.
+                                    </div>
+                                }
                             }
                             else
                             {
@@ -143,16 +194,38 @@
                             }
                         </div>
 
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="mb-4">
+                            <CronometroEstudo MetaMinutos="@Rotacao.BlocoAtual.DuracaoMinutos"
+                                              ChavePersistencia="@ChaveCronometro"
+                                              AoFinalizarComMinutos="AoFinalizarCronometro" />
+                        </div>
+
+                        @if (TopicoSelecionado is not null && OpcoesRegistroParaBloco is not null)
+                        {
+                            <div class="border-top pt-4 mb-4">
+                                <h3 class="h5 mb-3">Registrar sessão deste bloco</h3>
+                                <FormularioRegistroSessao Opcoes="OpcoesRegistroParaBloco"
+                                                          MateriaFixaId="@Rotacao.BlocoAtual.MateriaId"
+                                                          TopicoFixoId="@TopicoSelecionado.Id"
+                                                          MaterialInicialId="@TopicoSelecionado.MaterialSugeridoId"
+                                                          BlocoCicloIdParaConcluir="@Rotacao.BlocoAtual.BlocoId"
+                                                          ExibirOpcaoConcluirBloco="true"
+                                                          TempoCronometradoMinutos="TempoCronometradoMinutos"
+                                                          VersaoTempoCronometrado="VersaoTempoCronometrado"
+                                                          AoRegistrar="AoRegistrarSessaoAsync" />
+                            </div>
+                        }
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-top pt-3">
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="button"
-                                        class="btn btn-primary"
+                                        class="btn btn-outline-primary btn-sm"
                                         disabled="@Processando"
                                         @onclick="() => AvancarBlocoAsync(concluido: true)">
-                                    @(Processando ? "Avançando..." : "Concluir bloco")
+                                    @(Processando ? "Avançando..." : "Concluir bloco sem registrar")
                                 </button>
                                 <button type="button"
-                                        class="btn btn-outline-secondary"
+                                        class="btn btn-outline-secondary btn-sm"
                                         disabled="@Processando"
                                         @onclick="() => AvancarBlocoAsync(concluido: false)">
                                     Pular bloco
@@ -203,8 +276,11 @@
                         </div>
                     }
 
-                    <div class="card-footer bg-white">
-                        <a href="/ciclo" class="btn btn-outline-primary btn-sm w-100">
+                    <div class="card-footer bg-white d-grid gap-2">
+                        <a href="/sessoes/registrar" class="btn btn-outline-secondary btn-sm">
+                            Registro rápido (outra matéria)
+                        </a>
+                        <a href="/ciclo" class="btn btn-outline-primary btn-sm">
                             Ver fila completa e editar ciclo
                         </a>
                     </div>

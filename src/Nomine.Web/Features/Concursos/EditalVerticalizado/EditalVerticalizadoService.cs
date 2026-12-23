@@ -1,5 +1,7 @@
 using System.Globalization;
 using Nomine.Web.Exceptions;
+using Nomine.Web.Features.Sessoes;
+using Nomine.Web.Features.Sessoes.GerenciarMateriais;
 using Nomine.Web.Infrastructure.Autenticacao;
 
 namespace Nomine.Web.Features.Concursos.EditalVerticalizado;
@@ -22,6 +24,32 @@ public sealed class EditalVerticalizadoService(
             return null;
         }
 
+        var resumosPorMaterial = brutos.ResumosSessoes
+            .Where(r => r.MaterialEstudoId.HasValue)
+            .GroupBy(r => r.MaterialEstudoId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => new ResumoSessoesMaterialBruto(
+                    g.Key,
+                    g.Sum(x => x.TempoEstudadoMinutos),
+                    g.Max(x => x.MaiorPaginaFinal),
+                    g.Sum(x => x.QuestoesFeitas),
+                    g.Sum(x => x.QuestoesAcertadas)));
+
+        var sessoesPorTopico = brutos.ResumosSessoes
+            .GroupBy(r => r.TopicoId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var materiaisPorTopico = brutos.Materiais
+            .GroupBy(m => m.TopicoId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<MaterialEstudoResponse>)g
+                    .Select(m => CalculadorMetricasEstudo.CalcularMaterial(
+                        m,
+                        resumosPorMaterial.TryGetValue(m.Id, out var resumo) ? resumo : null))
+                    .ToList());
+
         var topicosRaizPorMateria = brutos.Topicos
             .Where(t => !t.TopicoPaiId.HasValue)
             .GroupBy(t => t.MateriaId)
@@ -33,6 +61,7 @@ public sealed class EditalVerticalizadoService(
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var materiasCompletas = new List<MateriaEditalResponse>(brutos.Materias.Count);
+        var metricasMaterias = new List<MetricasConsolidadas>(brutos.Materias.Count);
 
         foreach (var materia in brutos.Materias)
         {
@@ -41,34 +70,77 @@ public sealed class EditalVerticalizadoService(
                 : [];
 
             var topicosResp = new List<TopicoEditalResponse>(topicosRaiz.Count);
+            var metricasTopicos = new List<MetricasConsolidadas>(topicosRaiz.Count);
+
             foreach (var raiz in topicosRaiz)
             {
                 var filhosBrutos = subtopicosPorPai.TryGetValue(raiz.Id, out var listaFilhos)
                     ? listaFilhos
                     : [];
 
-                var subtopicosResp = filhosBrutos
-                    .Select(sub => new TopicoEditalResponse(
-                        sub.Id,
-                        sub.MateriaId,
-                        sub.TopicoPaiId,
-                        sub.Titulo,
-                        sub.Ordem,
-                        EhNoFolha: true,
-                        MetricasNivelResponse.Zerada,
-                        []))
-                    .ToList();
+                if (filhosBrutos.Count > 0)
+                {
+                    var subtopicosResp = new List<TopicoEditalResponse>(filhosBrutos.Count);
+                    var metricasSubtopicos = new List<MetricasConsolidadas>(filhosBrutos.Count);
 
-                topicosResp.Add(new TopicoEditalResponse(
-                    raiz.Id,
-                    raiz.MateriaId,
-                    null,
-                    raiz.Titulo,
-                    raiz.Ordem,
-                    EhNoFolha: subtopicosResp.Count == 0,
-                    MetricasNivelResponse.Zerada,
-                    subtopicosResp));
+                    foreach (var sub in filhosBrutos)
+                    {
+                        var sessoesSub = sessoesPorTopico.TryGetValue(sub.Id, out var ls) ? ls : [];
+                        var materiaisSub = materiaisPorTopico.TryGetValue(sub.Id, out var lm) ? lm : [];
+                        var metricasSub = CalculadorMetricasEstudo.CalcularNoFolha(sessoesSub, materiaisSub);
+
+                        metricasSubtopicos.Add(metricasSub);
+                        subtopicosResp.Add(new TopicoEditalResponse(
+                            sub.Id,
+                            sub.MateriaId,
+                            sub.TopicoPaiId,
+                            sub.Titulo,
+                            sub.Ordem,
+                            EhNoFolha: true,
+                            PossuiSessoesOuMateriais: materiaisSub.Count > 0 || sessoesSub.Count > 0,
+                            ParaResposta(metricasSub),
+                            materiaisSub,
+                            []));
+                    }
+
+                    var metricasPai = CalculadorMetricasEstudo.Agregar(metricasSubtopicos);
+                    metricasTopicos.Add(metricasPai);
+
+                    topicosResp.Add(new TopicoEditalResponse(
+                        raiz.Id,
+                        raiz.MateriaId,
+                        null,
+                        raiz.Titulo,
+                        raiz.Ordem,
+                        EhNoFolha: false,
+                        PossuiSessoesOuMateriais: false,
+                        ParaResposta(metricasPai),
+                        [],
+                        subtopicosResp));
+                }
+                else
+                {
+                    var sessoesRaiz = sessoesPorTopico.TryGetValue(raiz.Id, out var ls) ? ls : [];
+                    var materiaisRaiz = materiaisPorTopico.TryGetValue(raiz.Id, out var lm) ? lm : [];
+                    var metricasRaiz = CalculadorMetricasEstudo.CalcularNoFolha(sessoesRaiz, materiaisRaiz);
+
+                    metricasTopicos.Add(metricasRaiz);
+                    topicosResp.Add(new TopicoEditalResponse(
+                        raiz.Id,
+                        raiz.MateriaId,
+                        null,
+                        raiz.Titulo,
+                        raiz.Ordem,
+                        EhNoFolha: true,
+                        PossuiSessoesOuMateriais: materiaisRaiz.Count > 0 || sessoesRaiz.Count > 0,
+                        ParaResposta(metricasRaiz),
+                        materiaisRaiz,
+                        []));
+                }
             }
+
+            var metricasMateria = CalculadorMetricasEstudo.Agregar(metricasTopicos);
+            metricasMaterias.Add(metricasMateria);
 
             materiasCompletas.Add(new MateriaEditalResponse(
                 materia.Id,
@@ -76,9 +148,11 @@ public sealed class EditalVerticalizadoService(
                 materia.Sigla,
                 materia.Peso,
                 materia.Ordem,
-                MetricasNivelResponse.Zerada,
+                ParaResposta(metricasMateria),
                 topicosResp));
         }
+
+        var metricasGerais = CalculadorMetricasEstudo.Agregar(metricasMaterias);
 
         var termo = termoBusca?.Trim();
         var materiasFiltradas = string.IsNullOrWhiteSpace(termo)
@@ -91,7 +165,7 @@ public sealed class EditalVerticalizadoService(
             brutos.CargoOrgao,
             brutos.Banca,
             brutos.DataProva,
-            MetricasNivelResponse.Zerada,
+            ParaResposta(metricasGerais),
             materiasFiltradas);
     }
 
@@ -202,7 +276,7 @@ public sealed class EditalVerticalizadoService(
 
         if (request.TopicoPaiId.HasValue)
         {
-            var (encontrado, topicoPaiDoPaiId) = await repository.ObterInfoTopicoPaiAsync(
+            var (encontrado, topicoPaiDoPaiId, possuiMateriaisOuSessoes) = await repository.ObterInfoTopicoPaiAsync(
                 usuarioId,
                 request.MateriaId,
                 request.TopicoPaiId.Value,
@@ -217,6 +291,12 @@ public sealed class EditalVerticalizadoService(
             {
                 throw new RegraNegocioException(
                     "A hierarquia do edital permite no máximo 3 níveis (Matéria → Tópico → Subtópico).");
+            }
+
+            if (possuiMateriaisOuSessoes)
+            {
+                throw new RegraNegocioException(
+                    "Não é possível criar subtópicos sob um tópico que já possui materiais ou sessões registradas diretamente.");
             }
         }
 
@@ -239,6 +319,13 @@ public sealed class EditalVerticalizadoService(
             throw new RecursoNaoEncontradoException("Tópico não encontrado.");
         }
     }
+
+    private static MetricasNivelResponse ParaResposta(MetricasConsolidadas metricas) =>
+        new(
+            metricas.TempoEstudadoMinutos,
+            metricas.QuestoesFeitas,
+            metricas.TaxaAcertoPercentual,
+            metricas.ConclusaoMateriaisPercentual);
 
     private static List<MateriaEditalResponse> FiltrarArvore(
         List<MateriaEditalResponse> materias,

@@ -2,6 +2,10 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 
+@using System.Globalization
+@using Nomine.Web.Data.Entities
+@using Nomine.Web.Features.Sessoes.GerenciarMateriais
+
 <PageTitle>Edital Verticalizado — Nomine</PageTitle>
 
 <div class="container py-4">
@@ -73,6 +77,7 @@
                     </div>
 
                     <div class="d-flex flex-wrap gap-2">
+                        <a href="/sessoes/registrar" class="btn btn-outline-primary btn-sm">Registrar sessão</a>
                         <a href="/concursos" class="btn btn-outline-secondary btn-sm">Trocar concurso</a>
                         <button type="button" class="btn btn-primary btn-sm" @onclick="AbrirNovaMateria">
                             + Nova matéria
@@ -139,6 +144,71 @@
                             <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FecharFormularios" disabled="@Processando">Cancelar</button>
                             <button type="submit" class="btn btn-primary btn-sm" disabled="@Processando">
                                 @(Processando ? "Salvando..." : "Salvar")
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+
+        @if (ExibirFormularioMaterial)
+        {
+            <div class="card shadow-sm mb-4 border-success-subtle">
+                <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">@TituloFormularioMaterial</span>
+                    <button type="button" class="btn-close" aria-label="Fechar" @onclick="FecharFormularios"></button>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="RequisicaoMaterial" OnValidSubmit="SalvarMaterialAsync">
+                        <DataAnnotationsValidator />
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <label for="material-tipo" class="form-label">Tipo de material</label>
+                                <InputSelect id="material-tipo"
+                                             class="form-select"
+                                             @bind-Value="RequisicaoMaterial.Tipo"
+                                             disabled="@(Processando || RequisicaoMaterial.Id.HasValue)">
+                                    <option value="@TipoMaterialEstudo.Teoria">Teoria (PDF / Aula)</option>
+                                    <option value="@TipoMaterialEstudo.CadernoQuestoes">Caderno de Questões</option>
+                                </InputSelect>
+                                @if (RequisicaoMaterial.Id.HasValue)
+                                {
+                                    <div class="form-text">O tipo do material não pode ser alterado após o cadastro.</div>
+                                }
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <label for="material-nome" class="form-label">Nome</label>
+                                <InputText id="material-nome"
+                                           class="form-control"
+                                           @bind-Value="RequisicaoMaterial.Nome"
+                                           placeholder="@(RequisicaoMaterial.Tipo == TipoMaterialEstudo.Teoria ? "Ex.: PDF 03 - Crase" : "Ex.: Caderno - Árvores Binárias")" />
+                                <ValidationMessage For="() => RequisicaoMaterial.Nome" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <label for="material-total" class="form-label">
+                                    @(RequisicaoMaterial.Tipo == TipoMaterialEstudo.Teoria ? "Total de páginas/aulas" : "Meta de questões")
+                                </label>
+                                <InputNumber id="material-total" class="form-control" @bind-Value="RequisicaoMaterial.TotalUnidades" min="1" max="100000" />
+                                <ValidationMessage For="() => RequisicaoMaterial.TotalUnidades" class="text-danger small mt-1" />
+                            </div>
+
+                            @if (RequisicaoMaterial.Tipo == TipoMaterialEstudo.CadernoQuestoes)
+                            {
+                                <div class="col-12">
+                                    <label for="material-url" class="form-label">Endereço externo (opcional)</label>
+                                    <InputText id="material-url"
+                                               class="form-control"
+                                               @bind-Value="RequisicaoMaterial.UrlExterna"
+                                               placeholder="https://..." />
+                                    <ValidationMessage For="() => RequisicaoMaterial.UrlExterna" class="text-danger small mt-1" />
+                                </div>
+                            }
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FecharFormularios" disabled="@Processando">Cancelar</button>
+                            <button type="submit" class="btn btn-success btn-sm" disabled="@Processando">
+                                @(Processando ? "Salvando..." : "Salvar material")
                             </button>
                         </div>
                     </EditForm>
@@ -235,7 +305,7 @@
                         @if (MateriaParaExcluirId == materia.Id)
                         {
                             <div class="alert alert-warning py-2 px-3 small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <span>Excluir a matéria <strong>@materia.Nome</strong> e todos os seus tópicos e subtópicos?</span>
+                                <span>Excluir a matéria <strong>@materia.Nome</strong> e todos os seus tópicos, subtópicos, materiais e sessões?</span>
                                 <div class="d-flex gap-2">
                                     <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoMateriaAsync(materia.Id)">Sim, excluir</button>
                                     <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
@@ -259,10 +329,11 @@
                                     @foreach (var topico in materia.Topicos)
                                     {
                                         var topicoAberto = TopicosExpandidos.Contains(topico.Id);
+                                        var materiaisAbertos = NosMateriaisAbertos.Contains(topico.Id);
 
                                         <div class="list-group-item px-0 py-3">
                                             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
-                                                <div class="d-flex align-items-center gap-2">
+                                                <div class="d-flex align-items-center gap-2 flex-wrap">
                                                     @if (topico.Subtopicos.Count > 0)
                                                     {
                                                         <button type="button"
@@ -281,6 +352,12 @@
                                                     {
                                                         <span class="badge text-bg-secondary">@topico.Subtopicos.Count sub</span>
                                                     }
+                                                    else if (topico.Materiais.Count > 0)
+                                                    {
+                                                        <span class="badge text-bg-success-subtle text-success-emphasis border">
+                                                            @topico.Materiais.Count mat.
+                                                        </span>
+                                                    }
                                                 </div>
 
                                                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -289,7 +366,27 @@
                                                     <span class="badge text-bg-light border">@topico.Metricas.TaxaAcertoPercentual.ToString("0.#")%</span>
                                                     <span class="badge text-bg-light border">@topico.Metricas.ConclusaoMateriaisPercentual.ToString("0.#")%</span>
 
-                                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => AbrirNovoSubtopico(materia, topico)">+ Subtópico</button>
+                                                    @if (topico.EhNoFolha)
+                                                    {
+                                                        <button type="button"
+                                                                class="btn btn-outline-success btn-sm"
+                                                                aria-expanded="@materiaisAbertos"
+                                                                @onclick="() => AlternarMateriaisNo(topico.Id)">
+                                                            Materiais (@topico.Materiais.Count)
+                                                        </button>
+                                                        <a href="/sessoes/registrar?materiaId=@materia.Id&topicoId=@topico.Id"
+                                                           class="btn btn-outline-primary btn-sm">
+                                                            Registrar
+                                                        </a>
+                                                    }
+
+                                                    <button type="button"
+                                                            class="btn btn-outline-primary btn-sm"
+                                                            disabled="@(topico.EhNoFolha && topico.PossuiSessoesOuMateriais)"
+                                                            title="@(topico.EhNoFolha && topico.PossuiSessoesOuMateriais ? "Tópicos com materiais ou sessões registradas não podem receber subtópicos." : "Adicionar subtópico")"
+                                                            @onclick="() => AbrirNovoSubtopico(materia, topico)">
+                                                        + Subtópico
+                                                    </button>
                                                     <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => AbrirEditarTopico(topico)">Editar</button>
                                                     <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarExclusaoTopico(topico.Id)">Excluir</button>
                                                 </div>
@@ -298,11 +395,98 @@
                                             @if (TopicoParaExcluirId == topico.Id)
                                             {
                                                 <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                    <span>Excluir o tópico <strong>@topico.Titulo</strong>@(topico.Subtopicos.Count > 0 ? " e todos os seus subtópicos" : string.Empty)?</span>
+                                                    <span>Excluir o tópico <strong>@topico.Titulo</strong>@(topico.Subtopicos.Count > 0 ? ", seus subtópicos, materiais e sessões" : ", seus materiais e sessões")?</span>
                                                     <div class="d-flex gap-2">
                                                         <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoTopicoAsync(topico.Id)">Sim, excluir</button>
                                                         <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
                                                     </div>
+                                                </div>
+                                            }
+
+                                            @if (topico.EhNoFolha && materiaisAbertos)
+                                            {
+                                                <div class="ms-4 mt-3 p-3 bg-body-tertiary border rounded-3">
+                                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                        <span class="small fw-semibold text-uppercase text-body-secondary">
+                                                            Materiais vinculados
+                                                        </span>
+                                                        <button type="button"
+                                                                class="btn btn-success btn-sm"
+                                                                @onclick="() => AbrirNovoMaterial(topico)">
+                                                            + Adicionar material
+                                                        </button>
+                                                    </div>
+
+                                                    @if (topico.Materiais.Count == 0)
+                                                    {
+                                                        <p class="small text-body-secondary mb-0">
+                                                            Nenhum material vinculado a este tópico. Cadastre um PDF/aula ou caderno de questões.
+                                                        </p>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="list-group list-group-flush">
+                                                            @foreach (var material in topico.Materiais)
+                                                            {
+                                                                <div class="list-group-item bg-transparent px-0 py-2">
+                                                                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                                                                        <div class="flex-grow-1">
+                                                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                                                <span class="badge @(material.Tipo == TipoMaterialEstudo.Teoria ? "text-bg-primary" : "text-bg-info")">
+                                                                                    @(material.Tipo == TipoMaterialEstudo.Teoria ? "Teoria" : "Questões")
+                                                                                </span>
+                                                                                <span class="fw-medium">@material.Nome</span>
+                                                                                @if (!string.IsNullOrWhiteSpace(material.UrlExterna))
+                                                                                {
+                                                                                    <a href="@material.UrlExterna"
+                                                                                       target="_blank"
+                                                                                       rel="noopener noreferrer"
+                                                                                       class="small text-decoration-none">
+                                                                                        Abrir link ↗
+                                                                                    </a>
+                                                                                }
+                                                                            </div>
+                                                                            <div class="small text-body-secondary mt-1">
+                                                                                @FormatarResumoMaterial(material)
+                                                                            </div>
+                                                                            <div class="progress mt-1" style="height: 6px; max-width: 280px;">
+                                                                                <div class="progress-bar @(material.Concluido ? "bg-success" : "bg-primary")"
+                                                                                     style="width: @material.PercentualConclusao.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div class="d-flex flex-wrap gap-1">
+                                                                            <a href="/sessoes/registrar?materiaId=@materia.Id&topicoId=@topico.Id&materialId=@material.Id"
+                                                                               class="btn btn-outline-primary btn-sm">
+                                                                                Registrar
+                                                                            </a>
+                                                                            <button type="button"
+                                                                                    class="btn btn-outline-secondary btn-sm"
+                                                                                    @onclick="() => AbrirEditarMaterial(topico, material)">
+                                                                                Editar
+                                                                            </button>
+                                                                            <button type="button"
+                                                                                    class="btn btn-outline-danger btn-sm"
+                                                                                    @onclick="() => SolicitarExclusaoMaterial(material.Id)">
+                                                                                Excluir
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    @if (MaterialParaExcluirId == material.Id)
+                                                                    {
+                                                                        <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                                            <span>Excluir o material <strong>@material.Nome</strong>? As sessões já registradas serão preservadas no tópico.</span>
+                                                                            <div class="d-flex gap-2">
+                                                                                <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoMaterialAsync(material.Id)">Sim, excluir</button>
+                                                                                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
+                                                                            </div>
+                                                                        </div>
+                                                                    }
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    }
                                                 </div>
                                             }
 
@@ -311,11 +495,19 @@
                                                 <div class="ms-4 mt-2 ps-3 border-start">
                                                     @foreach (var subtopico in topico.Subtopicos)
                                                     {
+                                                        var subMateriaisAbertos = NosMateriaisAbertos.Contains(subtopico.Id);
+
                                                         <div class="py-2 border-bottom-0">
                                                             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
-                                                                <div class="d-flex align-items-center gap-2">
+                                                                <div class="d-flex align-items-center gap-2 flex-wrap">
                                                                     <span class="badge text-bg-light border">Sub</span>
                                                                     <span>@subtopico.Titulo</span>
+                                                                    @if (subtopico.Materiais.Count > 0)
+                                                                    {
+                                                                        <span class="badge text-bg-success-subtle text-success-emphasis border">
+                                                                            @subtopico.Materiais.Count mat.
+                                                                        </span>
+                                                                    }
                                                                 </div>
 
                                                                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -324,6 +516,16 @@
                                                                     <span class="badge text-bg-light border">@subtopico.Metricas.TaxaAcertoPercentual.ToString("0.#")%</span>
                                                                     <span class="badge text-bg-light border">@subtopico.Metricas.ConclusaoMateriaisPercentual.ToString("0.#")%</span>
 
+                                                                    <button type="button"
+                                                                            class="btn btn-outline-success btn-sm"
+                                                                            aria-expanded="@subMateriaisAbertos"
+                                                                            @onclick="() => AlternarMateriaisNo(subtopico.Id)">
+                                                                        Materiais (@subtopico.Materiais.Count)
+                                                                    </button>
+                                                                    <a href="/sessoes/registrar?materiaId=@materia.Id&topicoId=@subtopico.Id"
+                                                                       class="btn btn-outline-primary btn-sm">
+                                                                        Registrar
+                                                                    </a>
                                                                     <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => AbrirEditarTopico(subtopico)">Editar</button>
                                                                     <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarExclusaoTopico(subtopico.Id)">Excluir</button>
                                                                 </div>
@@ -332,11 +534,98 @@
                                                             @if (TopicoParaExcluirId == subtopico.Id)
                                                             {
                                                                 <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                                                    <span>Excluir o subtópico <strong>@subtopico.Titulo</strong>?</span>
+                                                                    <span>Excluir o subtópico <strong>@subtopico.Titulo</strong>, seus materiais e sessões?</span>
                                                                     <div class="d-flex gap-2">
                                                                         <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoTopicoAsync(subtopico.Id)">Sim, excluir</button>
                                                                         <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
                                                                     </div>
+                                                                </div>
+                                                            }
+
+                                                            @if (subMateriaisAbertos)
+                                                            {
+                                                                <div class="mt-2 p-3 bg-body-tertiary border rounded-3">
+                                                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                                        <span class="small fw-semibold text-uppercase text-body-secondary">
+                                                                            Materiais vinculados
+                                                                        </span>
+                                                                        <button type="button"
+                                                                                class="btn btn-success btn-sm"
+                                                                                @onclick="() => AbrirNovoMaterial(subtopico)">
+                                                                            + Adicionar material
+                                                                        </button>
+                                                                    </div>
+
+                                                                    @if (subtopico.Materiais.Count == 0)
+                                                                    {
+                                                                        <p class="small text-body-secondary mb-0">
+                                                                            Nenhum material vinculado a este subtópico. Cadastre um PDF/aula ou caderno de questões.
+                                                                        </p>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <div class="list-group list-group-flush">
+                                                                            @foreach (var material in subtopico.Materiais)
+                                                                            {
+                                                                                <div class="list-group-item bg-transparent px-0 py-2">
+                                                                                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                                                                                        <div class="flex-grow-1">
+                                                                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                                                                <span class="badge @(material.Tipo == TipoMaterialEstudo.Teoria ? "text-bg-primary" : "text-bg-info")">
+                                                                                                    @(material.Tipo == TipoMaterialEstudo.Teoria ? "Teoria" : "Questões")
+                                                                                                </span>
+                                                                                                <span class="fw-medium">@material.Nome</span>
+                                                                                                @if (!string.IsNullOrWhiteSpace(material.UrlExterna))
+                                                                                                {
+                                                                                                    <a href="@material.UrlExterna"
+                                                                                                       target="_blank"
+                                                                                                       rel="noopener noreferrer"
+                                                                                                       class="small text-decoration-none">
+                                                                                                        Abrir link ↗
+                                                                                                    </a>
+                                                                                                }
+                                                                                            </div>
+                                                                                            <div class="small text-body-secondary mt-1">
+                                                                                                @FormatarResumoMaterial(material)
+                                                                                            </div>
+                                                                                            <div class="progress mt-1" style="height: 6px; max-width: 280px;">
+                                                                                                <div class="progress-bar @(material.Concluido ? "bg-success" : "bg-primary")"
+                                                                                                     style="width: @material.PercentualConclusao.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                                                                                            </div>
+                                                                                        </div>
+
+                                                                                        <div class="d-flex flex-wrap gap-1">
+                                                                                            <a href="/sessoes/registrar?materiaId=@materia.Id&topicoId=@subtopico.Id&materialId=@material.Id"
+                                                                                               class="btn btn-outline-primary btn-sm">
+                                                                                                Registrar
+                                                                                            </a>
+                                                                                            <button type="button"
+                                                                                                    class="btn btn-outline-secondary btn-sm"
+                                                                                                    @onclick="() => AbrirEditarMaterial(subtopico, material)">
+                                                                                                Editar
+                                                                                            </button>
+                                                                                            <button type="button"
+                                                                                                    class="btn btn-outline-danger btn-sm"
+                                                                                                    @onclick="() => SolicitarExclusaoMaterial(material.Id)">
+                                                                                                Excluir
+                                                                                            </button>
+                                                                                        </div>
+                                                                                    </div>
+
+                                                                                    @if (MaterialParaExcluirId == material.Id)
+                                                                                    {
+                                                                                        <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                                                            <span>Excluir o material <strong>@material.Nome</strong>? As sessões já registradas serão preservadas no subtópico.</span>
+                                                                                            <div class="d-flex gap-2">
+                                                                                                <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoMaterialAsync(material.Id)">Sim, excluir</button>
+                                                                                                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    }
+                                                                                </div>
+                                                                            }
+                                                                        </div>
+                                                                    }
                                                                 </div>
                                                             }
                                                         </div>

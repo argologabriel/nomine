@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Nomine.Web.Data;
 using Nomine.Web.Data.Entities;
+using Nomine.Web.Features.Sessoes;
 
 namespace Nomine.Web.Features.Concursos.EditalVerticalizado;
 
@@ -47,6 +48,34 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
             .Select(t => new TopicoBruto(t.Id, t.MateriaId, t.TopicoPaiId, t.Titulo, t.Ordem))
             .ToListAsync(cancellationToken);
 
+        var materiais = await context.MateriaisEstudo
+            .AsNoTracking()
+            .Where(m => m.Topico.Materia.ConcursoId == concurso.Id)
+            .OrderBy(m => m.Ordem)
+            .ThenBy(m => m.Id)
+            .Select(m => new MaterialProgressoBruto(
+                m.Id,
+                m.TopicoId,
+                m.Tipo,
+                m.Nome,
+                m.TotalUnidades,
+                m.UrlExterna,
+                m.Ordem))
+            .ToListAsync(cancellationToken);
+
+        var resumosSessoes = await context.SessoesEstudo
+            .AsNoTracking()
+            .Where(s => s.ConcursoId == concurso.Id)
+            .GroupBy(s => new { s.TopicoId, s.MaterialEstudoId })
+            .Select(g => new ResumoSessoesTopicoBruto(
+                g.Key.TopicoId,
+                g.Key.MaterialEstudoId,
+                g.Sum(s => s.DuracaoMinutos),
+                g.Max(s => s.PaginaFinal),
+                g.Sum(s => s.QuestoesFeitas ?? 0),
+                g.Sum(s => s.QuestoesAcertadas ?? 0)))
+            .ToListAsync(cancellationToken);
+
         return new EditalDadosBrutos(
             concurso.Id,
             concurso.Nome,
@@ -54,7 +83,9 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
             concurso.Banca,
             concurso.DataProva,
             materias,
-            topicos);
+            topicos,
+            materiais,
+            resumosSessoes);
     }
 
     public async Task<int?> CriarMateriaNoConcursoAtivoAsync(
@@ -181,6 +212,14 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
             }
         }
 
+        await context.SessoesEstudo
+            .Where(s => s.Topico.MateriaId == materiaId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        await context.MateriaisEstudo
+            .Where(m => m.Topico.MateriaId == materiaId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         await context.Topicos
             .Where(t => t.MateriaId == materiaId && t.TopicoPaiId != null)
             .ExecuteDeleteAsync(cancellationToken);
@@ -209,7 +248,7 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
             .AnyAsync(m => m.Id == materiaId && m.Concurso.UsuarioId == usuarioId, cancellationToken);
     }
 
-    public async Task<(bool Encontrado, int? TopicoPaiDoPaiId)> ObterInfoTopicoPaiAsync(
+    public async Task<(bool Encontrado, int? TopicoPaiDoPaiId, bool PossuiMateriaisOuSessoes)> ObterInfoTopicoPaiAsync(
         string usuarioId,
         int materiaId,
         int topicoPaiId,
@@ -222,10 +261,17 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
             .Where(t => t.Id == topicoPaiId
                 && t.MateriaId == materiaId
                 && t.Materia.Concurso.UsuarioId == usuarioId)
-            .Select(t => new { t.Id, t.TopicoPaiId })
+            .Select(t => new
+            {
+                t.Id,
+                t.TopicoPaiId,
+                PossuiMateriaisOuSessoes = t.Materiais.Any() || t.Sessoes.Any()
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return pai is null ? (false, null) : (true, pai.TopicoPaiId);
+        return pai is null
+            ? (false, null, false)
+            : (true, pai.TopicoPaiId, pai.PossuiMateriaisOuSessoes);
     }
 
     public async Task<int> CriarTopicoAsync(
@@ -292,6 +338,14 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
         {
             return false;
         }
+
+        await context.SessoesEstudo
+            .Where(s => s.TopicoId == topicoId || s.Topico.TopicoPaiId == topicoId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        await context.MateriaisEstudo
+            .Where(m => m.TopicoId == topicoId || m.Topico.TopicoPaiId == topicoId)
+            .ExecuteDeleteAsync(cancellationToken);
 
         await context.Topicos
             .Where(t => t.TopicoPaiId == topicoId)

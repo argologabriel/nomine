@@ -1,4 +1,6 @@
 using Nomine.Web.Exceptions;
+using Nomine.Web.Features.Sessoes;
+using Nomine.Web.Features.Sessoes.GerenciarMateriais;
 using Nomine.Web.Infrastructure.Autenticacao;
 
 namespace Nomine.Web.Features.Ciclo.RotacaoGuiada;
@@ -44,6 +46,7 @@ public sealed class RotacaoGuiadaService(
         {
             return CriarIndisponivel(
                 possuiConcursoAtivo: false,
+                concursoId: null,
                 nomeConcurso: null,
                 cargoOrgao: null,
                 MotivoIndisponibilidadeRotacao.SemConcursoAtivo,
@@ -54,6 +57,7 @@ public sealed class RotacaoGuiadaService(
         {
             return CriarIndisponivel(
                 possuiConcursoAtivo: true,
+                brutos.ConcursoId,
                 brutos.NomeConcurso,
                 brutos.CargoOrgao,
                 MotivoIndisponibilidadeRotacao.SemMaterias,
@@ -72,6 +76,7 @@ public sealed class RotacaoGuiadaService(
             {
                 return CriarIndisponivel(
                     possuiConcursoAtivo: true,
+                    brutos.ConcursoId,
                     brutos.NomeConcurso,
                     brutos.CargoOrgao,
                     MotivoIndisponibilidadeRotacao.TodasMateriasPausadas,
@@ -82,6 +87,7 @@ public sealed class RotacaoGuiadaService(
             {
                 return CriarIndisponivel(
                     possuiConcursoAtivo: true,
+                    brutos.ConcursoId,
                     brutos.NomeConcurso,
                     brutos.CargoOrgao,
                     MotivoIndisponibilidadeRotacao.SemDisponibilidadeSemanal,
@@ -147,6 +153,7 @@ public sealed class RotacaoGuiadaService(
 
             return CriarIndisponivel(
                 possuiConcursoAtivo: true,
+                brutos.ConcursoId,
                 brutos.NomeConcurso,
                 brutos.CargoOrgao,
                 MotivoIndisponibilidadeRotacao.TodasMateriasPausadas,
@@ -187,8 +194,25 @@ public sealed class RotacaoGuiadaService(
             materiaAtual.Id,
             cancellationToken);
 
-        var topicosFolha = ExtrairNosFolhaOrdenados(topicosBrutos);
-        var topicoSugerido = topicosFolha.Count > 0 ? topicosFolha[0] : null;
+        var (materiaisBrutos, resumosMateriais) = await repository.ObterMateriaisEResumosMateriaAsync(
+            usuarioId,
+            materiaAtual.Id,
+            cancellationToken);
+
+        var mapaResumos = resumosMateriais.ToDictionary(r => r.MaterialEstudoId);
+        var materiaisPorTopico = materiaisBrutos
+            .GroupBy(m => m.TopicoId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<MaterialEstudoResponse>)g
+                    .Select(m => CalculadorMetricasEstudo.CalcularMaterial(
+                        m,
+                        mapaResumos.TryGetValue(m.Id, out var resumo) ? resumo : null))
+                    .ToList());
+
+        var topicosFolha = ExtrairNosFolhaOrdenados(topicosBrutos, materiaisPorTopico);
+        var topicoSugerido = topicosFolha.FirstOrDefault(t => t.MaterialSugeridoId.HasValue)
+            ?? (topicosFolha.Count > 0 ? topicosFolha[0] : null);
 
         var proximosBlocos = new List<ProximoBlocoFilaResponse>(Math.Max(0, blocosAtivos.Count - 1));
         for (var passo = 1; passo < blocosAtivos.Count; passo++)
@@ -207,6 +231,7 @@ public sealed class RotacaoGuiadaService(
 
         return new RotacaoGuiadaResponse(
             PossuiConcursoAtivo: true,
+            brutos.ConcursoId,
             brutos.NomeConcurso,
             brutos.CargoOrgao,
             PossuiCicloDisponivel: true,
@@ -222,7 +247,8 @@ public sealed class RotacaoGuiadaService(
     }
 
     private static List<TopicoSugeridoResponse> ExtrairNosFolhaOrdenados(
-        IReadOnlyList<TopicoRotacaoBruto> topicos)
+        IReadOnlyList<TopicoRotacaoBruto> topicos,
+        IReadOnlyDictionary<int, IReadOnlyList<MaterialEstudoResponse>> materiaisPorTopico)
     {
         if (topicos.Count == 0)
         {
@@ -250,22 +276,32 @@ public sealed class RotacaoGuiadaService(
             {
                 foreach (var sub in subtopicos)
                 {
+                    var mats = materiaisPorTopico.TryGetValue(sub.Id, out var lista) ? lista : [];
+                    var sugeridoId = mats.FirstOrDefault(m => !m.Concluido)?.Id;
+
                     resultado.Add(new TopicoSugeridoResponse(
                         sub.Id,
                         raiz.Id,
                         raiz.Titulo,
                         sub.Titulo,
-                        $"{raiz.Titulo} › {sub.Titulo}"));
+                        $"{raiz.Titulo} › {sub.Titulo}",
+                        mats,
+                        sugeridoId));
                 }
             }
             else
             {
+                var mats = materiaisPorTopico.TryGetValue(raiz.Id, out var lista) ? lista : [];
+                var sugeridoId = mats.FirstOrDefault(m => !m.Concluido)?.Id;
+
                 resultado.Add(new TopicoSugeridoResponse(
                     raiz.Id,
                     null,
                     null,
                     raiz.Titulo,
-                    raiz.Titulo));
+                    raiz.Titulo,
+                    mats,
+                    sugeridoId));
             }
         }
 
@@ -274,12 +310,14 @@ public sealed class RotacaoGuiadaService(
 
     private static RotacaoGuiadaResponse CriarIndisponivel(
         bool possuiConcursoAtivo,
+        int? concursoId,
         string? nomeConcurso,
         string? cargoOrgao,
         MotivoIndisponibilidadeRotacao motivo,
         string mensagem) =>
         new(
             possuiConcursoAtivo,
+            concursoId,
             nomeConcurso,
             cargoOrgao,
             PossuiCicloDisponivel: false,
