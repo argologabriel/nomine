@@ -1,32 +1,26 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Escreva todos os artefatos (proposal, specs, design e tasks), mensagens de erro e código de domínio em português (pt-BR).
+  Consulte `docs/PRD.md` como fonte da verdade de negócio e respeite as fronteiras do MVP (não antecipe recursos de V2/V3 nem itens fora de escopo).
+  Siga rigorosamente a arquitetura e restrições definidas em `openspec/project.md` (Vertical Slice, fluxo Tela -> Service -> Repository, `IDbContextFactory`, isolamento por `UsuarioId`, Bootstrap 5.3 exclusivo exceto Chart.js/SortableJS via JS Interop e commits no padrão `<tipo>(<modulo>): <descricao>`).
+  Não gere projetos ou arquivos de testes unitários nesta fase do projeto.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+rules:
+  proposal:
+    - Explicite claramente o que está fora de escopo para evitar scope creep em relação ao MVP de `docs/PRD.md`.
+  specs:
+    - Inclua cenários de fluxo feliz, validações, casos de borda, erros e isolamento por `UsuarioId` quando aplicável.
+  design:
+    - Mapeie a fatia em `Features/{Modulo}/{Funcionalidade}/`, contratos (`Request`/`Response`) e consultas via `IDbContextFactory<ApplicationDbContext>` evitando N+1.
+  tasks:
+    - Ordene as tarefas por dependência (modelo/migration -> repository -> service -> UI), com itens verificáveis e sem tarefas de testes unitários.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+operations:
+  apply:
+    guidance:
+      - Antes de começar a implementar, verifique se o planejamento da change já foi revisado com a skill `change-review`; se ainda não foi, recomende/execute a revisão em modo planejamento e aguarde confirmação antes de alterar código.
+      - Ao concluir as tarefas, valide o build (`dotnet build` em `src/`, quando a solução existir) e sugira o commit no padrão `<tipo>(<modulo>): <descricao>`.
+  archive:
+    guidance:
+      - Antes de arquivar, confirme se a implementação foi validada com a skill `change-review` (modo implementação) e se todas as tarefas em `tasks.md` estão concluídas.
