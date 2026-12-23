@@ -1,33 +1,37 @@
 ﻿@page "/"
 @attribute [Authorize]
 
+@using System.Globalization
+@using Nomine.Web.Features.Desempenho.ResumoInicial
+
 <PageTitle>Início — Nomine</PageTitle>
 
 <div class="container py-4">
     <div class="p-4 p-md-5 bg-white border rounded-3 shadow-sm mb-4">
         <h1 class="h3 mb-2">Olá, @NomeUsuario!</h1>
 
-        @if (ConcursoAtivo is not null)
+        @if (Resumo is not null && Resumo.PossuiConcursoAtivo)
         {
             <p class="text-body-secondary mb-3">
-                Seu concurso ativo atual é <strong>@ConcursoAtivo.Nome</strong> (@ConcursoAtivo.CargoOrgao).
+                Seu concurso ativo atual é <strong>@Resumo.NomeConcurso</strong> (@Resumo.CargoOrgao).
             </p>
             <div class="d-flex flex-wrap gap-2 mb-4">
-                @if (!string.IsNullOrWhiteSpace(ConcursoAtivo.Banca))
+                @if (!string.IsNullOrWhiteSpace(Resumo.Banca))
                 {
-                    <span class="badge text-bg-light border">Banca: @ConcursoAtivo.Banca</span>
+                    <span class="badge text-bg-light border">Banca: @Resumo.Banca</span>
                 }
-                @if (ConcursoAtivo.DataProva.HasValue)
+                @if (Resumo.DataProva.HasValue)
                 {
-                    <span class="badge text-bg-light border">Prova: @ConcursoAtivo.DataProva.Value.ToString("dd/MM/yyyy")</span>
+                    <span class="badge text-bg-light border">Prova: @Resumo.DataProva.Value.ToString("dd/MM/yyyy")</span>
                 }
-                <span class="badge text-bg-secondary">@ConcursoAtivo.TotalMaterias matéria(s)</span>
-                <span class="badge text-bg-secondary">@ConcursoAtivo.TotalTopicos tópico(s)</span>
+                <span class="badge text-bg-secondary">@Resumo.TotalMaterias matéria(s)</span>
+                <span class="badge text-bg-secondary">@Resumo.TotalTopicos tópico(s)</span>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <a href="/estudar" class="btn btn-primary">Estudar agora</a>
-                <a href="/ciclo" class="btn btn-outline-primary">Ciclo de Estudos</a>
-                <a href="/edital" class="btn btn-outline-primary">Edital Verticalizado</a>
+                <a href="/sessoes/registrar" class="btn btn-outline-primary">Registrar sessão</a>
+                <a href="/desempenho" class="btn btn-outline-primary">Painel de Desempenho</a>
+                <a href="/edital" class="btn btn-outline-secondary">Edital Verticalizado</a>
                 <a href="/concursos" class="btn btn-outline-secondary">Gerenciar Concursos</a>
             </div>
         }
@@ -43,13 +47,149 @@
         }
     </div>
 
+    @if (Resumo is not null && Resumo.PossuiConcursoAtivo)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                            Contagem regressiva
+                        </div>
+
+                        @switch (Resumo.SituacaoProva)
+                        {
+                            case SituacaoDataProva.Futura:
+                                <div class="fs-3 fw-bold text-primary">
+                                    @Resumo.DiasParaProva @(Resumo.DiasParaProva == 1 ? "dia" : "dias")
+                                </div>
+                                <div class="small text-body-secondary mt-auto">
+                                    Prova em @Resumo.DataProva!.Value.ToString("dd/MM/yyyy")
+                                </div>
+                                break;
+
+                            case SituacaoDataProva.Hoje:
+                                <div class="fs-3 fw-bold text-success">Hoje!</div>
+                                <div class="small text-body-secondary mt-auto">
+                                    Boa prova — @Resumo.DataProva!.Value.ToString("dd/MM/yyyy")
+                                </div>
+                                break;
+
+                            case SituacaoDataProva.Encerrada:
+                                <div class="fs-3 fw-bold text-secondary">Encerrada</div>
+                                <div class="small text-body-secondary mt-auto">
+                                    Prova realizada em @Resumo.DataProva!.Value.ToString("dd/MM/yyyy")
+                                </div>
+                                break;
+
+                            default:
+                                <div class="fs-4 fw-semibold text-body-secondary">Não definida</div>
+                                <div class="small mt-auto">
+                                    <a href="/concursos" class="text-decoration-none">Definir data da prova</a>
+                                </div>
+                                break;
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                            Horas nesta semana
+                        </div>
+                        <div class="fs-3 fw-bold">@FormatarTempo(Resumo.TempoSemanaMinutos)</div>
+
+                        @if (Resumo.MetaSemanalHoras > 0m)
+                        {
+                            <div class="small text-body-secondary mb-2">
+                                Meta semanal: @Resumo.MetaSemanalHoras.ToString("0.#")h (@Resumo.PercentualMetaSemanal.ToString("0.#")%)
+                            </div>
+                            <div class="progress mt-auto" style="height: 6px;">
+                                <div class="progress-bar @(Resumo.PercentualMetaSemanal >= 100m ? "bg-success" : "bg-primary")"
+                                     style="width: @Resumo.PercentualMetaSemanal.ToString("0.#", CultureInfo.InvariantCulture)%"></div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="small text-body-secondary mt-auto">
+                                <a href="/conta/preferencias" class="text-decoration-none">Configurar meta semanal</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                            Taxa de acerto geral
+                        </div>
+
+                        @if (Resumo.TaxaAcertoGeral.HasValue)
+                        {
+                            var atingiuMeta = Resumo.TaxaAcertoGeral.Value >= Resumo.MetaTaxaAcerto;
+                            <div class="fs-3 fw-bold @(atingiuMeta ? "text-success" : "text-warning-emphasis")">
+                                @Resumo.TaxaAcertoGeral.Value.ToString("0.#")%
+                            </div>
+                            <div class="small text-body-secondary">
+                                @Resumo.QuestoesAcertadasTotal/@Resumo.QuestoesFeitasTotal acertos
+                            </div>
+                            <div class="mt-auto pt-2">
+                                <span class="badge @(atingiuMeta ? "text-bg-success" : "text-bg-warning")">
+                                    @(atingiuMeta ? $"Acima da meta ({Resumo.MetaTaxaAcerto:0.#}%)" : $"Abaixo da meta ({Resumo.MetaTaxaAcerto:0.#}%)")
+                                </span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="fs-3 fw-bold text-body-secondary">—</div>
+                            <div class="small text-body-secondary mt-auto">
+                                Sem questões registradas (meta: @Resumo.MetaTaxaAcerto.ToString("0.#")%)
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                            Sequência de estudos
+                        </div>
+                        <div class="fs-3 fw-bold @(Resumo.SequenciaDiasConsecutivos > 0 ? "text-success" : "text-body-secondary")">
+                            @Resumo.SequenciaDiasConsecutivos @(Resumo.SequenciaDiasConsecutivos == 1 ? "dia" : "dias")
+                        </div>
+                        <div class="small text-body-secondary mt-auto">
+                            @if (Resumo.SequenciaDiasConsecutivos == 0)
+                            {
+                                <span>Registre uma sessão hoje para iniciar sua sequência.</span>
+                            }
+                            else if (Resumo.EstudouHoje)
+                            {
+                                <span>Sequência ativa hoje! Continue mantendo o ritmo.</span>
+                            }
+                            else
+                            {
+                                <span>Estude hoje para manter sua sequência ativa.</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
     <div class="row g-3">
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card h-100 shadow-sm">
                 <div class="card-body d-flex flex-column">
                     <h2 class="h5 card-title">Estudar (Rotação)</h2>
                     <p class="card-text text-body-secondary flex-grow-1">
-                        Acompanhe o próximo bloco do ciclo, veja o tópico sugerido e avance sua rotação diária.
+                        Acompanhe o próximo bloco do ciclo, use o cronômetro auxiliar e registre seu avanço.
                     </p>
                     <a href="/estudar" class="btn btn-primary btn-sm align-self-start">Abrir Estudar</a>
                 </div>
@@ -58,11 +198,22 @@
         <div class="col-12 col-md-6 col-lg-3">
             <div class="card h-100 shadow-sm">
                 <div class="card-body d-flex flex-column">
-                    <h2 class="h5 card-title">Ciclo de Estudos</h2>
+                    <h2 class="h5 card-title">Painel de Desempenho</h2>
                     <p class="card-text text-body-secondary flex-grow-1">
-                        Personalize a ordem dos blocos, ajuste durações, pesos e matérias ativas no seu ciclo.
+                        Analise seu ritmo, volume diário e evolução da taxa de acerto frente à sua meta.
                     </p>
-                    <a href="/ciclo" class="btn btn-outline-primary btn-sm align-self-start">Gerenciar ciclo</a>
+                    <a href="/desempenho" class="btn btn-outline-primary btn-sm align-self-start">Ver desempenho</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body d-flex flex-column">
+                    <h2 class="h5 card-title">Histórico de Estudos</h2>
+                    <p class="card-text text-body-secondary flex-grow-1">
+                        Filtre, busque, edite ou exclua sessões passadas com recálculo automático.
+                    </p>
+                    <a href="/sessoes/historico" class="btn btn-outline-primary btn-sm align-self-start">Abrir histórico</a>
                 </div>
             </div>
         </div>
@@ -71,20 +222,9 @@
                 <div class="card-body d-flex flex-column">
                     <h2 class="h5 card-title">Edital Verticalizado</h2>
                     <p class="card-text text-body-secondary flex-grow-1">
-                        Visualize e edite matérias, tópicos e subtópicos do seu concurso ativo em até 3 níveis.
+                        Visualize matérias, tópicos, materiais vinculados e métricas consolidadas.
                     </p>
                     <a href="/edital" class="btn btn-outline-primary btn-sm align-self-start">Abrir edital</a>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-md-6 col-lg-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body d-flex flex-column">
-                    <h2 class="h5 card-title">Preferências de Estudo</h2>
-                    <p class="card-text text-body-secondary flex-grow-1">
-                        Configure sua meta padrão de taxa de acerto e sua disponibilidade semanal de horas.
-                    </p>
-                    <a href="/conta/preferencias" class="btn btn-outline-primary btn-sm align-self-start">Abrir preferências</a>
                 </div>
             </div>
         </div>

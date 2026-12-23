@@ -1,0 +1,285 @@
+@page "/desempenho"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Desempenho Individual — Nomine</PageTitle>
+
+<div class="container py-4">
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparErro"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando painel de desempenho...
+            </div>
+        </div>
+    }
+    else if (Painel is null || !Painel.PossuiConcursoAtivo)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Nenhum concurso ativo selecionado</h1>
+                <p class="text-body-secondary mb-4">
+                    Importe um edital ou cadastre um concurso para acompanhar sua evolução individual.
+                </p>
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                    <a href="/concursos" class="btn btn-outline-primary">Meus Concursos</a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 mb-0">Desempenho Individual</h1>
+                    <span class="badge text-bg-primary">@Painel.NomeConcurso</span>
+                </div>
+                <p class="text-body-secondary mb-0">
+                    @Painel.CargoOrgao • Meta de acerto: <strong>@Painel.MetaTaxaAcerto.ToString("0.#")%</strong>
+                </p>
+            </div>
+
+            <div class="btn-group flex-wrap" role="group" aria-label="Recorte temporal">
+                @foreach (var opcao in PeriodosDisponiveis)
+                {
+                    var ativo = PeriodoSelecionado == opcao.Periodo;
+                    <button type="button"
+                            class="btn btn-sm @(ativo ? "btn-primary" : "btn-outline-primary")"
+                            disabled="@Atualizando"
+                            @onclick="() => SelecionarPeriodoAsync(opcao.Periodo)">
+                        @opcao.Rotulo
+                    </button>
+                }
+            </div>
+        </div>
+
+        @if (Painel.TotalSessoesNoConcurso == 0)
+        {
+            <div class="card shadow-sm">
+                <div class="card-body py-5 text-center">
+                    <h2 class="h5 mb-2">Nenhuma sessão registrada ainda</h2>
+                    <p class="text-body-secondary mb-4">
+                        Registre suas primeiras sessões de estudo para desbloquear os indicadores e gráficos de evolução individual.
+                    </p>
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <a href="/estudar" class="btn btn-primary">Começar a estudar</a>
+                        <a href="/sessoes/registrar" class="btn btn-outline-primary">Registrar sessão</a>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (!Painel.PossuiSessoesNoPeriodo)
+        {
+            <div class="card shadow-sm">
+                <div class="card-body py-5 text-center">
+                    <h2 class="h5 mb-2">Nenhuma sessão registrada neste recorte temporal</h2>
+                    <p class="text-body-secondary mb-4">
+                        Você possui @Painel.TotalSessoesNoConcurso sessão(ões) no concurso ativo, mas nenhuma no período selecionado.
+                    </p>
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <button type="button"
+                                class="btn btn-primary"
+                                disabled="@Atualizando"
+                                @onclick="() => SelecionarPeriodoAsync(PeriodoDesempenho.TodoPeriodo)">
+                            Ver todo o período
+                        </button>
+                        <a href="/sessoes/registrar" class="btn btn-outline-primary">Registrar sessão agora</a>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                                Questões feitas
+                            </div>
+                            <div class="fs-3 fw-bold">@Painel.Indicadores.QuestoesFeitas</div>
+                            <div class="small text-body-secondary mb-2">
+                                @Painel.Indicadores.QuestoesAcertadas acerto(s)
+                            </div>
+                            @if (Painel.Indicadores.VariacaoQuestoes is { } vq)
+                            {
+                                <div class="mt-auto">
+                                    <span class="badge @ObterClasseBadgeVariacao(vq.Direcao)">@vq.Texto</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                                Taxa de acerto
+                            </div>
+                            @if (Painel.Indicadores.TaxaAcertoPercentual.HasValue)
+                            {
+                                var acimaMeta = Painel.Indicadores.TaxaAcertoPercentual.Value >= Painel.MetaTaxaAcerto;
+                                <div class="fs-3 fw-bold @(acimaMeta ? "text-success" : "text-warning-emphasis")">
+                                    @Painel.Indicadores.TaxaAcertoPercentual.Value.ToString("0.#")%
+                                </div>
+                                <div class="small text-body-secondary mb-2">
+                                    @(acimaMeta ? "Acima" : "Abaixo") da meta de @Painel.MetaTaxaAcerto.ToString("0.#")%
+                                </div>
+                                @if (Painel.Indicadores.VariacaoTaxaAcerto is { } vt)
+                                {
+                                    <div class="mt-auto">
+                                        <span class="badge @ObterClasseBadgeVariacao(vt.Direcao)">@vt.Texto</span>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <div class="fs-3 fw-bold text-body-secondary">—</div>
+                                <div class="small text-body-secondary mt-auto">
+                                    Sem questões no período
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                                Tempo de estudo
+                            </div>
+                            <div class="fs-3 fw-bold">@FormatarTempo(Painel.Indicadores.TempoEstudadoMinutos)</div>
+                            <div class="small text-body-secondary mb-2">
+                                Em @Painel.Indicadores.DiasNoPeriodo @(Painel.Indicadores.DiasNoPeriodo == 1 ? "dia" : "dias")
+                            </div>
+                            @if (Painel.Indicadores.VariacaoTempo is { } vtempo)
+                            {
+                                <div class="mt-auto">
+                                    <span class="badge @ObterClasseBadgeVariacao(vtempo.Direcao)">@vtempo.Texto</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body d-flex flex-column">
+                            <div class="small text-uppercase fw-semibold text-body-secondary mb-1">
+                                Ritmo médio
+                            </div>
+                            <div class="fs-3 fw-bold">@Painel.Indicadores.HorasPorDia.ToString("0.##")h/dia</div>
+                            <div class="small text-body-secondary mb-2">
+                                @Painel.Indicadores.QuestoesPorDia.ToString("0.#") questões/dia
+                            </div>
+                            @if (Painel.Indicadores.VariacaoRitmoHoras is { } vritmo)
+                            {
+                                <div class="mt-auto">
+                                    <span class="badge @ObterClasseBadgeVariacao(vritmo.Direcao)">@vritmo.Texto</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-12">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <h2 class="h5 mb-0">
+                                    Volume @(Painel.AgrupadoPorSemana ? "semanal" : "diário")
+                                </h2>
+                                <small class="text-body-secondary">
+                                    Acompanhe sua constância no período selecionado.
+                                </small>
+                            </div>
+
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Métrica do volume diário">
+                                <button type="button"
+                                        class="btn @(MetricaVolume == MetricaVolumeGrafico.TempoMinutos ? "btn-primary" : "btn-outline-secondary")"
+                                        @onclick="() => AlterarMetricaVolume(MetricaVolumeGrafico.TempoMinutos)">
+                                    Tempo (min)
+                                </button>
+                                <button type="button"
+                                        class="btn @(MetricaVolume == MetricaVolumeGrafico.Questoes ? "btn-primary" : "btn-outline-secondary")"
+                                        @onclick="() => AlterarMetricaVolume(MetricaVolumeGrafico.Questoes)">
+                                    Questões
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <GraficoChart ConfiguracaoJson="@ConfiguracaoGraficoVolume"
+                                          AlturaPx="280"
+                                          AriaLabel="Gráfico de volume diário de estudos" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header bg-white py-3">
+                            <h2 class="h5 mb-0">Acerto por matéria</h2>
+                            <small class="text-body-secondary">
+                                Percentual de acerto por disciplina comparado à meta de @Painel.MetaTaxaAcerto.ToString("0.#")%.
+                            </small>
+                        </div>
+                        <div class="card-body">
+                            @if (Painel.AcertoPorMateria.Count == 0)
+                            {
+                                <div class="py-5 text-center text-body-secondary small">
+                                    Ainda não há questões resolvidas no período selecionado para comparar por matéria.
+                                </div>
+                            }
+                            else
+                            {
+                                <GraficoChart ConfiguracaoJson="@ConfiguracaoGraficoAcertoMateria"
+                                              AlturaPx="300"
+                                              AriaLabel="Gráfico de taxa de acerto por matéria frente à meta" />
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-6">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-header bg-white py-3">
+                            <h2 class="h5 mb-0">Evolução do acerto</h2>
+                            <small class="text-body-secondary">
+                                Linha temporal da taxa de acerto com linha pontilhada da meta (@Painel.MetaTaxaAcerto.ToString("0.#")%).
+                            </small>
+                        </div>
+                        <div class="card-body">
+                            @if (Painel.PontosEvolucaoAcerto.Count == 0)
+                            {
+                                <div class="py-5 text-center text-body-secondary small">
+                                    Ainda não há questões resolvidas no período selecionado para traçar a evolução do acerto.
+                                </div>
+                            }
+                            else
+                            {
+                                <GraficoChart ConfiguracaoJson="@ConfiguracaoGraficoEvolucaoAcerto"
+                                              AlturaPx="300"
+                                              AriaLabel="Gráfico de evolução da taxa de acerto frente à meta" />
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>

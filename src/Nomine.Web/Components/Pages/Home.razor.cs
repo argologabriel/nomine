@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Nomine.Web.Exceptions;
-using Nomine.Web.Features.Concursos.ListarConcursos;
+using Nomine.Web.Features.Desempenho.ResumoInicial;
 using Nomine.Web.Infrastructure.Autenticacao;
 
 namespace Nomine.Web.Components.Pages;
@@ -11,10 +11,10 @@ public partial class Home : ComponentBase
     private IUsuarioAtualService UsuarioAtualService { get; set; } = default!;
 
     [Inject]
-    private IListarConcursosService ConcursosService { get; set; } = default!;
+    private IResumoInicialService ResumoInicialService { get; set; } = default!;
 
     private string NomeUsuario { get; set; } = "Estudante";
-    private ConcursoAtivoResponse? ConcursoAtivo { get; set; }
+    private ResumoInicialResponse? Resumo { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -26,11 +26,29 @@ public partial class Home : ComponentBase
 
         try
         {
-            ConcursoAtivo = await ConcursosService.ObterAtivoAsync();
+            Resumo = await ResumoInicialService.ObterResumoAtivoAsync();
         }
         catch (AcessoNegadoException)
         {
-            ConcursoAtivo = null;
+            Resumo = null;
         }
+    }
+
+    private static string FormatarTempo(int minutos)
+    {
+        if (minutos <= 0)
+        {
+            return "0h";
+        }
+
+        var horas = minutos / 60;
+        var resto = minutos % 60;
+
+        if (horas == 0)
+        {
+            return $"{resto} min";
+        }
+
+        return resto == 0 ? $"{horas}h" : $"{horas}h{resto:00}";
     }
 }
