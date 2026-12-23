@@ -36,9 +36,9 @@ O escopo completo do produto está documentado em [`docs/PRD.md`](docs/PRD.md).
 - [x] **Múltiplos Concursos Independentes:** criação, edição, exclusão e alternância de concurso ativo com isolamento total por usuário.
 - [x] **Edital Verticalizado Interativo:** estrutura hierárquica em até 3 níveis (**Matéria → Tópico → Subtópico**) com busca, edição e métricas preparadas por nó.
 - [x] **Importação Inteligente de Edital via IA:** upload de PDF (até 10 MB) ou colagem de texto programático, extração estruturada via **Google Gemini** (com provedor `Mock` para desenvolvimento offline) e tela de revisão pré-criação.
+- [x] **Ciclo de Estudos e Rotação Guiada:** geração automática proporcional aos pesos e horas semanais (blocos múltiplos de 15 min entre 30 e 90 min, divididos e intercalados), personalização com arrastar-e-soltar via **SortableJS** + controles acessíveis, preservação de edições manuais, regeração explícita e tela `/estudar` com sugestão do próximo tópico folha e avanço circular.
 
 ### Em evolução (Próximas entregas do MVP)
-- [ ] **Ciclo de Estudos:** geração automática proporcional à relevância e horas semanais, com personalização e reordenação via SortableJS.
 - [ ] **Materiais e Registro de Sessões:** vínculo de PDFs/aulas (por página) e cadernos de questões (parciais ou completos), registro avulso e cronômetro client-side.
 - [ ] **Histórico Auditável:** filtros, busca, edição e exclusão com recálculo consistente das métricas.
 - [ ] **Painel de Desempenho Individual:** indicadores por período e gráficos analíticos com Chart.js comparados à meta do estudante.
@@ -81,7 +81,7 @@ Este repositório adota **Spec-Driven Development** para alinhar negócio, arqui
 | Camada / Área | Tecnologia |
 | :--- | :--- |
 | **Runtime & Linguagem** | .NET 10, C# (`Nullable` e `ImplicitUsings` habilitados, solução `.slnx`) |
-| **Frontend / Web** | Blazor Web App (Interactive Server), Bootstrap 5.3 |
+| **Frontend / Web** | Blazor Web App (Interactive Server), Bootstrap 5.3, SortableJS (JS Interop) |
 | **Persistência** | SQL Server 2022 (Docker), Entity Framework Core 10 (Fluent API) |
 | **Autenticação** | ASP.NET Core Identity |
 | **Extração de Editais (IA)** | Google Gemini API (HTTP + JSON) com fallback `Mock` |
@@ -102,13 +102,15 @@ Nomine/
 ├── src/
 │   ├── Nomine.slnx
 │   └── Nomine.Web/
-│       ├── Components/                 # Layout, rotas e componentes estruturais
+│       ├── Components/                 # Layout, rotas e componentes compartilhados (JS Interop)
 │       ├── Data/                       # DbContext, Entities, Fluent API e Migrations
 │       ├── Exceptions/                 # Exceções customizadas de domínio
 │       ├── Features/                   # Fatias verticais por módulo e funcionalidade
 │       │   ├── Conta/
-│       │   └── Concursos/
+│       │   ├── Concursos/
+│       │   └── Ciclo/
 │       ├── Infrastructure/             # Autenticação, E-mail (dev) e Extrator de IA
+│       ├── wwwroot/                    # Assets locais (Bootstrap, SortableJS) e módulos JS Interop
 │       └── Program.cs
 ├── docker-compose.yml                  # SQL Server 2022 para desenvolvimento local
 ├── dotnet-tools.json                   # Ferramenta local dotnet-ef 10
