@@ -34,12 +34,12 @@ O escopo completo do produto está documentado em [`docs/PRD.md`](docs/PRD.md).
 ### Implementado
 - [x] **Autenticação e Conta:** cadastro, login, logout, recuperação/redefinição de senha (ASP.NET Core Identity com mensagens em português) e preferências de estudo (meta de taxa de acerto e disponibilidade semanal).
 - [x] **Múltiplos Concursos Independentes:** criação, edição, exclusão e alternância de concurso ativo com isolamento total por usuário.
-- [x] **Edital Verticalizado Interativo:** estrutura hierárquica em até 3 níveis (**Matéria → Tópico → Subtópico**) com busca, edição e métricas preparadas por nó.
+- [x] **Edital Verticalizado Interativo:** estrutura hierárquica em até 3 níveis (**Matéria → Tópico → Subtópico**) com busca, edição contínua, gestão inline de materiais nos nós folha e métricas reais consolidadas por nível (tempo, questões, taxa de acerto e conclusão de materiais).
 - [x] **Importação Inteligente de Edital via IA:** upload de PDF (até 10 MB) ou colagem de texto programático, extração estruturada via **Google Gemini** (com provedor `Mock` para desenvolvimento offline) e tela de revisão pré-criação.
-- [x] **Ciclo de Estudos e Rotação Guiada:** geração automática proporcional aos pesos e horas semanais (blocos múltiplos de 15 min entre 30 e 90 min, divididos e intercalados), personalização com arrastar-e-soltar via **SortableJS** + controles acessíveis, preservação de edições manuais, regeração explícita e tela `/estudar` com sugestão do próximo tópico folha e avanço circular.
+- [x] **Ciclo de Estudos e Rotação Guiada:** geração automática proporcional aos pesos e horas semanais (blocos múltiplos de 15 min entre 30 e 90 min, divididos e intercalados), personalização com arrastar-e-soltar via **SortableJS** + controles acessíveis, preservação de edições manuais, regeração explícita e tela `/estudar` com sugestão do próximo tópico folha e material pendente, cronômetro integrado e avanço circular.
+- [x] **Materiais e Registro Detalhado de Sessões:** vínculo de materiais de teoria (PDF/aula por página, sem regressão em releituras) e cadernos de questões (parciais ou completos, exibindo total real acima da meta com barra limitada a 100%) aos nós folha, registro rápido/avulso (`/sessoes/registrar` e `/estudar`) e cronômetro auxiliar 100% client-side em JS puro (`wwwroot/js/cronometroEstudo.js`).
 
 ### Em evolução (Próximas entregas do MVP)
-- [ ] **Materiais e Registro de Sessões:** vínculo de PDFs/aulas (por página) e cadernos de questões (parciais ou completos), registro avulso e cronômetro client-side.
 - [ ] **Histórico Auditável:** filtros, busca, edição e exclusão com recálculo consistente das métricas.
 - [ ] **Painel de Desempenho Individual:** indicadores por período e gráficos analíticos com Chart.js comparados à meta do estudante.
 
@@ -108,7 +108,8 @@ Nomine/
 │       ├── Features/                   # Fatias verticais por módulo e funcionalidade
 │       │   ├── Conta/
 │       │   ├── Concursos/
-│       │   └── Ciclo/
+│       │   ├── Ciclo/
+│       │   └── Sessoes/
 │       ├── Infrastructure/             # Autenticação, E-mail (dev) e Extrator de IA
 │       ├── wwwroot/                    # Assets locais (Bootstrap, SortableJS) e módulos JS Interop
 │       └── Program.cs
