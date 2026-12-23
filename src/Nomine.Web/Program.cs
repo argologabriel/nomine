@@ -15,6 +15,7 @@ using Nomine.Web.Features.Conta.PreferenciasEstudo;
 using Nomine.Web.Features.Conta.RedefinirSenha;
 using Nomine.Web.Features.Conta.Sair;
 using Nomine.Web.Features.Sessoes.GerenciarMateriais;
+using Nomine.Web.Features.Sessoes.ListarHistorico;
 using Nomine.Web.Features.Sessoes.RegistrarSessao;
 using Nomine.Web.Infrastructure.Autenticacao;
 using Nomine.Web.Infrastructure.Email;
@@ -145,6 +146,8 @@ builder.Services.AddScoped<IGerenciarMateriaisRepository, GerenciarMateriaisRepo
 builder.Services.AddScoped<IGerenciarMateriaisService, GerenciarMateriaisService>();
 builder.Services.AddScoped<IRegistrarSessaoRepository, RegistrarSessaoRepository>();
 builder.Services.AddScoped<IRegistrarSessaoService, RegistrarSessaoService>();
+builder.Services.AddScoped<IListarHistoricoRepository, ListarHistoricoRepository>();
+builder.Services.AddScoped<IListarHistoricoService, ListarHistoricoService>();
 
 var app = builder.Build();
 

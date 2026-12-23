@@ -1,0 +1,549 @@
+@page "/sessoes/historico"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+@using Nomine.Web.Data.Entities
+@using Nomine.Web.Features.Sessoes.GerenciarMateriais
+
+<PageTitle>Histórico de Estudos — Nomine</PageTitle>
+
+<div class="container py-4">
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @MensagemSucesso
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando histórico de sessões...
+            </div>
+        </div>
+    }
+    else if (Historico is null || !Historico.PossuiConcursoAtivo)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Nenhum concurso ativo selecionado</h1>
+                <p class="text-body-secondary mb-4">
+                    Importe um edital ou cadastre seu primeiro concurso para acompanhar e auditar seu histórico de estudos.
+                </p>
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                    <a href="/concursos" class="btn btn-outline-primary">Meus Concursos</a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 mb-0">Histórico de Estudos</h1>
+                    <span class="badge text-bg-primary">@Historico.NomeConcurso</span>
+                </div>
+                <p class="text-body-secondary mb-0">@Historico.CargoOrgao</p>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a href="/sessoes/registrar" class="btn btn-primary btn-sm">+ Registrar sessão</a>
+                <a href="/estudar" class="btn btn-outline-primary btn-sm">Ir para Estudar</a>
+                <a href="/edital" class="btn btn-outline-secondary btn-sm">Ver Edital</a>
+            </div>
+        </div>
+
+        @if (Historico.TotalSessoesNoConcurso == 0)
+        {
+            <div class="card shadow-sm">
+                <div class="card-body py-5 text-center">
+                    <h2 class="h5 mb-2">Nenhuma sessão registrada ainda</h2>
+                    <p class="text-body-secondary mb-4">
+                        Assim que você registrar seus estudos, todas as sessões aparecerão aqui para consulta, edição e auditoria.
+                    </p>
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <a href="/estudar" class="btn btn-primary">Começar a estudar</a>
+                        <a href="/sessoes/registrar" class="btn btn-outline-primary">Registrar primeira sessão</a>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body py-3">
+                            <div class="small text-body-secondary text-uppercase fw-semibold">Sessões no recorte</div>
+                            <div class="fs-4 fw-semibold">@Historico.ResumoFiltro.TotalRegistros</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body py-3">
+                            <div class="small text-body-secondary text-uppercase fw-semibold">Tempo total</div>
+                            <div class="fs-4 fw-semibold">@FormatarTempo(Historico.ResumoFiltro.TempoTotalMinutos)</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body py-3">
+                            <div class="small text-body-secondary text-uppercase fw-semibold">Questões feitas</div>
+                            <div class="fs-4 fw-semibold">@Historico.ResumoFiltro.QuestoesFeitas</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body py-3">
+                            <div class="small text-body-secondary text-uppercase fw-semibold">Taxa de acerto</div>
+                            <div class="fs-4 fw-semibold">
+                                @(Historico.ResumoFiltro.QuestoesFeitas > 0
+                                    ? $"{Historico.ResumoFiltro.TaxaAcertoPercentual:0.#}%"
+                                    : "—")
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6 col-lg-3">
+                            <label for="filtro-materia" class="form-label small text-body-secondary mb-1">Matéria</label>
+                            <select id="filtro-materia"
+                                    class="form-select form-select-sm"
+                                    value="@(Filtro.MateriaId?.ToString() ?? string.Empty)"
+                                    disabled="@Processando"
+                                    @onchange="AoAlterarFiltroMateriaAsync">
+                                <option value="">Todas as matérias</option>
+                                @foreach (var materia in Historico.MateriasFiltro)
+                                {
+                                    <option value="@materia.Id">@materia.Sigla — @materia.Nome</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-md-6 col-lg-3">
+                            <label for="filtro-tipo" class="form-label small text-body-secondary mb-1">Tipo de atividade</label>
+                            <select id="filtro-tipo"
+                                    class="form-select form-select-sm"
+                                    value="@(Filtro.TipoAtividade?.ToString() ?? string.Empty)"
+                                    disabled="@Processando"
+                                    @onchange="AoAlterarFiltroTipoAsync">
+                                <option value="">Todos os tipos</option>
+                                @foreach (var tipo in TiposAtividadeDisponiveis)
+                                {
+                                    <option value="@tipo">@FormatarTipoAtividade(tipo)</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <label for="filtro-data-ini" class="form-label small text-body-secondary mb-1">Data inicial</label>
+                            <InputDate id="filtro-data-ini"
+                                       class="form-control form-control-sm"
+                                       @bind-Value="Filtro.DataInicial"
+                                       max="@HojeIso"
+                                       disabled="@Processando" />
+                        </div>
+
+                        <div class="col-6 col-md-4 col-lg-2">
+                            <label for="filtro-data-fim" class="form-label small text-body-secondary mb-1">Data final</label>
+                            <InputDate id="filtro-data-fim"
+                                       class="form-control form-control-sm"
+                                       @bind-Value="Filtro.DataFinal"
+                                       max="@HojeIso"
+                                       disabled="@Processando" />
+                        </div>
+
+                        <div class="col-12 col-md-4 col-lg-2">
+                            <label for="filtro-ordenacao" class="form-label small text-body-secondary mb-1">Ordenar por</label>
+                            <select id="filtro-ordenacao"
+                                    class="form-select form-select-sm"
+                                    value="@Filtro.Ordenacao"
+                                    disabled="@Processando"
+                                    @onchange="AoAlterarOrdenacaoAsync">
+                                <option value="@OrdenacaoHistorico.DataMaisRecente">Data mais recente</option>
+                                <option value="@OrdenacaoHistorico.DataMaisAntiga">Data mais antiga</option>
+                                <option value="@OrdenacaoHistorico.MaiorTempo">Maior tempo</option>
+                                <option value="@OrdenacaoHistorico.MenorTempo">Menor tempo</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12 col-lg-8">
+                            <label for="filtro-busca" class="form-label small text-body-secondary mb-1">
+                                Buscar por tópico, subtópico ou material
+                            </label>
+                            <input id="filtro-busca"
+                                   type="search"
+                                   class="form-control form-control-sm"
+                                   placeholder="Ex.: Crase, Árvores Binárias, PDF 03..."
+                                   @bind="Filtro.TermoBusca"
+                                   @bind:event="oninput"
+                                   @onkeyup="AoDigitarBuscaAsync"
+                                   disabled="@Processando" />
+                        </div>
+
+                        <div class="col-12 col-lg-4 d-flex align-items-end justify-content-lg-end gap-2">
+                            <button type="button"
+                                    class="btn btn-primary btn-sm"
+                                    disabled="@Processando"
+                                    @onclick="AplicarFiltrosAsync">
+                                Filtrar
+                            </button>
+                            @if (PossuiFiltrosAtivos)
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        disabled="@Processando"
+                                        @onclick="LimparFiltrosAsync">
+                                    Limpar filtros
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if (ExibirFormularioEdicao)
+            {
+                <div class="card shadow-sm mb-4 border-primary-subtle">
+                    <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Editar sessão de estudo</span>
+                        <button type="button" class="btn-close" aria-label="Fechar" @onclick="FecharEdicao"></button>
+                    </div>
+                    <div class="card-body">
+                        @if (CarregandoOpcoesEdicao)
+                        {
+                            <div class="py-3 text-center text-body-secondary small">
+                                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                                Carregando matérias, tópicos e materiais...
+                            </div>
+                        }
+                        else if (OpcoesEdicao is null || !OpcoesEdicao.PossuiTopicosFolha)
+                        {
+                            <p class="text-body-secondary small mb-0">
+                                Não foi possível carregar os tópicos do concurso ativo para edição.
+                            </p>
+                        }
+                        else
+                        {
+                            @if (EditandoSessaoMaterialRemovido && !RequisicaoEdicao.MaterialEstudoId.HasValue)
+                            {
+                                <div class="alert alert-info py-2 px-3 small mb-3">
+                                    Esta sessão estava vinculada a um material que foi excluído anteriormente. Se salvar sem vincular um novo material, ela passará a ser armazenada como registro avulso (sem intervalo de páginas).
+                                </div>
+                            }
+
+                            <EditForm Model="RequisicaoEdicao" OnValidSubmit="SalvarEdicaoAsync">
+                                <DataAnnotationsValidator />
+
+                                <div class="row g-3 mb-3">
+                                    <div class="col-12 col-md-6">
+                                        <label for="edit-materia" class="form-label">Matéria</label>
+                                        <select id="edit-materia"
+                                                class="form-select"
+                                                value="@RequisicaoEdicao.MateriaId"
+                                                disabled="@Processando"
+                                                @onchange="AoAlterarMateriaEdicao">
+                                            @foreach (var materia in MateriasEdicaoComTopicos)
+                                            {
+                                                <option value="@materia.Id">@materia.Sigla — @materia.Nome</option>
+                                            }
+                                        </select>
+                                    </div>
+
+                                    <div class="col-12 col-md-6">
+                                        <label for="edit-topico" class="form-label">Tópico / Subtópico (nó folha)</label>
+                                        <select id="edit-topico"
+                                                class="form-select"
+                                                value="@RequisicaoEdicao.TopicoId"
+                                                disabled="@Processando"
+                                                @onchange="AoAlterarTopicoEdicao">
+                                            @foreach (var topico in TopicosEdicaoMateriaAtual)
+                                            {
+                                                <option value="@topico.Id">@topico.CaminhoExibicao</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="edit-material" class="form-label">Material ou registro avulso</label>
+                                    <select id="edit-material"
+                                            class="form-select"
+                                            value="@(RequisicaoEdicao.MaterialEstudoId?.ToString() ?? string.Empty)"
+                                            disabled="@Processando"
+                                            @onchange="AoAlterarMaterialEdicao">
+                                        @if (MateriaisEdicaoTopicoAtual.Count > 0)
+                                        {
+                                            <optgroup label="Materiais vinculados ao tópico">
+                                                @foreach (var material in MateriaisEdicaoTopicoAtual)
+                                                {
+                                                    <option value="@material.Id">@FormatarRotuloMaterial(material)</option>
+                                                }
+                                            </optgroup>
+                                        }
+                                        <option value="">Registro avulso (sem material)</option>
+                                    </select>
+                                </div>
+
+                                @if (MaterialEdicaoSelecionado is null)
+                                {
+                                    <div class="mb-3">
+                                        <label class="form-label d-block">Tipo de atividade (avulso)</label>
+                                        <div class="btn-group flex-wrap" role="group" aria-label="Tipo de atividade">
+                                            @foreach (var tipo in TiposAtividadeDisponiveis)
+                                            {
+                                                var selecionado = RequisicaoEdicao.TipoAtividade == tipo;
+                                                <button type="button"
+                                                        class="btn btn-sm @(selecionado ? "btn-primary" : "btn-outline-secondary")"
+                                                        disabled="@Processando"
+                                                        @onclick="() => SelecionarTipoAtividadeEdicao(tipo)">
+                                                    @FormatarTipoAtividade(tipo)
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+
+                                <div class="row g-3 mb-3">
+                                    @if (MaterialEdicaoSelecionado?.Tipo == TipoMaterialEstudo.Teoria)
+                                    {
+                                        <div class="col-6 col-md-3">
+                                            <label for="edit-pag-ini" class="form-label">Página/aula inicial</label>
+                                            <InputNumber id="edit-pag-ini"
+                                                         class="form-control"
+                                                         @bind-Value="RequisicaoEdicao.PaginaInicial"
+                                                         min="0"
+                                                         max="@MaterialEdicaoSelecionado.TotalUnidades"
+                                                         disabled="@Processando" />
+                                            <ValidationMessage For="() => RequisicaoEdicao.PaginaInicial" class="text-danger small mt-1" />
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="edit-pag-fim" class="form-label">Página/aula final</label>
+                                            <InputNumber id="edit-pag-fim"
+                                                         class="form-control"
+                                                         @bind-Value="RequisicaoEdicao.PaginaFinal"
+                                                         min="1"
+                                                         max="@MaterialEdicaoSelecionado.TotalUnidades"
+                                                         disabled="@Processando" />
+                                            <ValidationMessage For="() => RequisicaoEdicao.PaginaFinal" class="text-danger small mt-1" />
+                                        </div>
+                                    }
+                                    else if (ExibirCamposQuestoesEdicao)
+                                    {
+                                        <div class="col-6 col-md-3">
+                                            <label for="edit-q-feitas" class="form-label">Questões feitas</label>
+                                            <InputNumber id="edit-q-feitas"
+                                                         class="form-control"
+                                                         @bind-Value="RequisicaoEdicao.QuestoesFeitas"
+                                                         min="1"
+                                                         disabled="@Processando" />
+                                            <ValidationMessage For="() => RequisicaoEdicao.QuestoesFeitas" class="text-danger small mt-1" />
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label for="edit-q-acertos" class="form-label">Acertos</label>
+                                            <InputNumber id="edit-q-acertos"
+                                                         class="form-control"
+                                                         @bind-Value="RequisicaoEdicao.QuestoesAcertadas"
+                                                         min="0"
+                                                         disabled="@Processando" />
+                                            <ValidationMessage For="() => RequisicaoEdicao.QuestoesAcertadas" class="text-danger small mt-1" />
+                                        </div>
+                                    }
+
+                                    <div class="col-6 col-md-3">
+                                        <label for="edit-tempo" class="form-label">Tempo (minutos)</label>
+                                        <InputNumber id="edit-tempo"
+                                                     class="form-control"
+                                                     @bind-Value="RequisicaoEdicao.DuracaoMinutos"
+                                                     min="1"
+                                                     max="1440"
+                                                     disabled="@Processando" />
+                                        <ValidationMessage For="() => RequisicaoEdicao.DuracaoMinutos" class="text-danger small mt-1" />
+                                    </div>
+
+                                    <div class="col-6 col-md-3">
+                                        <label for="edit-data" class="form-label">Data da sessão</label>
+                                        <InputDate id="edit-data"
+                                                   class="form-control"
+                                                   @bind-Value="RequisicaoEdicao.DataSessao"
+                                                   max="@HojeIso"
+                                                   disabled="@Processando" />
+                                        <ValidationMessage For="() => RequisicaoEdicao.DataSessao" class="text-danger small mt-1" />
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FecharEdicao" disabled="@Processando">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit" class="btn btn-primary btn-sm" disabled="@Processando">
+                                        @(Processando ? "Salvando..." : "Salvar alterações")
+                                    </button>
+                                </div>
+                            </EditForm>
+                        }
+                    </div>
+                </div>
+            }
+
+            @if (Historico.Itens.Count == 0)
+            {
+                <div class="card shadow-sm">
+                    <div class="card-body py-5 text-center">
+                        <h2 class="h5 mb-2">Nenhuma sessão encontrada para os filtros aplicados</h2>
+                        <p class="text-body-secondary mb-3">
+                            Tente ajustar os filtros ou limpe a busca para visualizar todo o histórico do concurso ativo.
+                        </p>
+                        <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LimparFiltrosAsync">
+                            Limpar filtros
+                        </button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="card shadow-sm">
+                    <div class="list-group list-group-flush">
+                        @foreach (var item in Historico.Itens)
+                        {
+                            <div @key="item.Id" class="list-group-item py-3">
+                                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                                    <div class="min-w-0 flex-grow-1">
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                            <span class="badge text-bg-light border">@item.DataSessao.ToString("dd/MM/yyyy")</span>
+                                            <span class="badge text-bg-dark">@item.SiglaMateria</span>
+                                            <span class="badge @ObterClasseBadgeAtividade(item.TipoAtividade)">
+                                                @FormatarTipoAtividade(item.TipoAtividade)
+                                            </span>
+                                            <span class="badge text-bg-light border">@FormatarTempo(item.DuracaoMinutos)</span>
+                                        </div>
+
+                                        <div class="fw-semibold">@item.CaminhoTopico</div>
+                                        <div class="small text-body-secondary">
+                                            @item.NomeMateria
+                                            <span> • </span>
+                                            @if (!string.IsNullOrWhiteSpace(item.NomeMaterial))
+                                            {
+                                                <span>Material: <strong>@item.NomeMaterial</strong></span>
+                                            }
+                                            else if (item.PaginaFinal.HasValue)
+                                            {
+                                                <span>Teoria (material removido)</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Registro avulso</span>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between justify-content-lg-end gap-2">
+                                        @if (item.PaginaFinal.HasValue)
+                                        {
+                                            <span class="badge text-bg-light border">
+                                                Pág./Aula @(item.PaginaInicial ?? 0) → @item.PaginaFinal.Value
+                                            </span>
+                                        }
+                                        else if (item.QuestoesFeitas.HasValue)
+                                        {
+                                            <span class="badge text-bg-light border">
+                                                @(item.QuestoesAcertadas ?? 0)/@item.QuestoesFeitas.Value acertos (@item.TaxaAcertoPercentual.ToString("0.#")%)
+                                            </span>
+                                        }
+
+                                        <div class="d-flex gap-1">
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary btn-sm"
+                                                    disabled="@Processando"
+                                                    @onclick="() => AbrirEdicaoAsync(item)">
+                                                Editar
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm"
+                                                    disabled="@Processando"
+                                                    @onclick="() => SolicitarExclusao(item.Id)">
+                                                Excluir
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (SessaoParaExcluirId == item.Id)
+                                {
+                                    <div class="alert alert-warning py-2 px-3 small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                        <span>
+                                            Confirmar exclusão desta sessão de <strong>@item.SiglaMateria</strong> (@item.DataSessao.ToString("dd/MM/yyyy"), @FormatarTempo(item.DuracaoMinutos))? O progresso dos materiais e do edital será recalculado automaticamente.
+                                        </span>
+                                        <div class="d-flex gap-2">
+                                            <button type="button"
+                                                    class="btn btn-danger btn-sm"
+                                                    disabled="@Processando"
+                                                    @onclick="() => ConfirmarExclusaoAsync(item.Id)">
+                                                Sim, excluir
+                                            </button>
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary btn-sm"
+                                                    disabled="@Processando"
+                                                    @onclick="CancelarExclusao">
+                                                Cancelar
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    @if (Historico.TotalPaginas > 1)
+                    {
+                        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                            <span class="small text-body-secondary">
+                                Página @Historico.PaginaAtual de @Historico.TotalPaginas (@Historico.ResumoFiltro.TotalRegistros registro(s))
+                            </span>
+                            <nav aria-label="Paginação do histórico">
+                                <ul class="pagination pagination-sm mb-0">
+                                    <li class="page-item @(Historico.PaginaAtual <= 1 ? "disabled" : string.Empty)">
+                                        <button type="button"
+                                                class="page-link"
+                                                disabled="@(Processando || Historico.PaginaAtual <= 1)"
+                                                @onclick="() => IrParaPaginaAsync(Historico.PaginaAtual - 1)">
+                                            Anterior
+                                        </button>
+                                    </li>
+                                    <li class="page-item @(Historico.PaginaAtual >= Historico.TotalPaginas ? "disabled" : string.Empty)">
+                                        <button type="button"
+                                                class="page-link"
+                                                disabled="@(Processando || Historico.PaginaAtual >= Historico.TotalPaginas)"
+                                                @onclick="() => IrParaPaginaAsync(Historico.PaginaAtual + 1)">
+                                            Próxima
+                                        </button>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    }
+                </div>
+            }
+        }
+    }
+</div>

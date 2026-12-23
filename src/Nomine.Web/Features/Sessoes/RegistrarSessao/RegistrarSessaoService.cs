@@ -109,17 +109,6 @@ public sealed class RegistrarSessaoService(
     {
         var usuarioId = await usuarioAtualService.ObterUsuarioIdObrigatorioAsync();
 
-        if (request.DuracaoMinutos <= 0 || request.DuracaoMinutos > 1440)
-        {
-            throw new RegraNegocioException("Informe o tempo gasto em minutos (entre 1 e 1440).");
-        }
-
-        var hoje = DateOnly.FromDateTime(DateTime.Today);
-        if (request.DataSessao > hoje)
-        {
-            throw new RegraNegocioException("A data da sessão não pode ser futura.");
-        }
-
         if (request.TopicoId <= 0)
         {
             throw new RegraNegocioException("Selecione um tópico folha válido.");
@@ -152,69 +141,15 @@ public sealed class RegistrarSessaoService(
             throw new RecursoNaoEncontradoException("Material não encontrado para o tópico selecionado.");
         }
 
-        TipoAtividadeEstudo tipoAtividade;
-        int? paginaInicial = null;
-        int? paginaFinal = null;
-        int? questoesFeitas = null;
-        int? questoesAcertadas = null;
-
-        if (contexto.Material is not null)
-        {
-            if (contexto.Material.Tipo == TipoMaterialEstudo.Teoria)
-            {
-                tipoAtividade = TipoAtividadeEstudo.Teoria;
-                var pagIni = request.PaginaInicial ?? 0;
-                var pagFim = request.PaginaFinal ?? 0;
-
-                if (pagIni < 0)
-                {
-                    throw new RegraNegocioException("A página/aula inicial não pode ser negativa.");
-                }
-
-                if (pagFim < 1)
-                {
-                    throw new RegraNegocioException("Informe uma página/aula final maior ou igual a 1.");
-                }
-
-                if (pagFim < pagIni)
-                {
-                    throw new RegraNegocioException(
-                        "A página/aula final não pode ser menor que a página/aula inicial.");
-                }
-
-                if (pagFim > contexto.Material.TotalUnidades)
-                {
-                    throw new RegraNegocioException(
-                        $"A página/aula final ({pagFim}) não pode ultrapassar o total cadastrado no material ({contexto.Material.TotalUnidades}). Atualize o total do material caso necessário.");
-                }
-
-                paginaInicial = pagIni;
-                paginaFinal = pagFim;
-            }
-            else
-            {
-                tipoAtividade = TipoAtividadeEstudo.Questoes;
-                ValidarQuestoes(request.QuestoesFeitas, request.QuestoesAcertadas, out var feitas, out var acertadas);
-                questoesFeitas = feitas;
-                questoesAcertadas = acertadas;
-            }
-        }
-        else
-        {
-            if (!Enum.IsDefined(request.TipoAtividade))
-            {
-                throw new RegraNegocioException("Selecione um tipo de atividade válido.");
-            }
-
-            tipoAtividade = request.TipoAtividade;
-
-            if (tipoAtividade == TipoAtividadeEstudo.Questoes)
-            {
-                ValidarQuestoes(request.QuestoesFeitas, request.QuestoesAcertadas, out var feitas, out var acertadas);
-                questoesFeitas = feitas;
-                questoesAcertadas = acertadas;
-            }
-        }
+        var validados = ValidadorSessaoEstudo.ValidarENormalizar(
+            request.DataSessao,
+            request.DuracaoMinutos,
+            request.TipoAtividade,
+            request.PaginaInicial,
+            request.PaginaFinal,
+            request.QuestoesFeitas,
+            request.QuestoesAcertadas,
+            contexto.Material);
 
         var agora = DateTime.UtcNow;
         var sessao = new SessaoEstudo
@@ -222,13 +157,13 @@ public sealed class RegistrarSessaoService(
             ConcursoId = contexto.ConcursoAtivoId.Value,
             TopicoId = request.TopicoId,
             MaterialEstudoId = contexto.Material?.Id,
-            TipoAtividade = tipoAtividade,
-            DataSessao = request.DataSessao,
-            DuracaoMinutos = request.DuracaoMinutos,
-            PaginaInicial = paginaInicial,
-            PaginaFinal = paginaFinal,
-            QuestoesFeitas = questoesFeitas,
-            QuestoesAcertadas = questoesAcertadas,
+            TipoAtividade = validados.TipoAtividade,
+            DataSessao = validados.DataSessao,
+            DuracaoMinutos = validados.DuracaoMinutos,
+            PaginaInicial = validados.PaginaInicial,
+            PaginaFinal = validados.PaginaFinal,
+            QuestoesFeitas = validados.QuestoesFeitas,
+            QuestoesAcertadas = validados.QuestoesAcertadas,
             CriadoEmUtc = agora,
             AtualizadoEmUtc = agora
         };
@@ -278,31 +213,5 @@ public sealed class RegistrarSessaoService(
             materialAtualizado,
             blocoCicloAvancado,
             avisoCiclo);
-    }
-
-    private static void ValidarQuestoes(
-        int? questoesFeitasInformadas,
-        int? questoesAcertadasInformadas,
-        out int feitas,
-        out int acertadas)
-    {
-        feitas = questoesFeitasInformadas ?? 0;
-        acertadas = questoesAcertadasInformadas ?? 0;
-
-        if (feitas <= 0)
-        {
-            throw new RegraNegocioException("Informe a quantidade de questões feitas (maior que zero).");
-        }
-
-        if (acertadas < 0)
-        {
-            throw new RegraNegocioException("A quantidade de acertos não pode ser negativa.");
-        }
-
-        if (acertadas > feitas)
-        {
-            throw new RegraNegocioException(
-                "A quantidade de acertos não pode ser maior que o total de questões feitas.");
-        }
     }
 }
