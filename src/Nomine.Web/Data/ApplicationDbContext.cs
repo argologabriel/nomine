@@ -11,6 +11,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Concurso> Concursos => Set<Concurso>();
     public DbSet<Materia> Materias => Set<Materia>();
     public DbSet<Topico> Topicos => Set<Topico>();
+    public DbSet<CicloEstudo> CiclosEstudo => Set<CicloEstudo>();
+    public DbSet<BlocoCiclo> BlocosCiclo => Set<BlocoCiclo>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

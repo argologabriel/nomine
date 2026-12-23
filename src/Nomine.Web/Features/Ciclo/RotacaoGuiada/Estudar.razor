@@ -1,0 +1,215 @@
+@page "/estudar"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Estudar — Nomine</PageTitle>
+
+<div class="container py-4">
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @MensagemSucesso
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando rotação de estudos...
+            </div>
+        </div>
+    }
+    else if (Rotacao is null || !Rotacao.PossuiCicloDisponivel || Rotacao.BlocoAtual is null)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Rotação de estudos indisponível</h1>
+                <p class="text-body-secondary mb-4">
+                    @(Rotacao?.MensagemIndisponibilidade ?? "Configure seu concurso e ciclo de estudos para começar.")
+                </p>
+
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    @switch (Rotacao?.MotivoIndisponibilidade)
+                    {
+                        case MotivoIndisponibilidadeRotacao.SemConcursoAtivo:
+                            <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                            <a href="/concursos" class="btn btn-outline-primary">Meus Concursos</a>
+                            break;
+                        case MotivoIndisponibilidadeRotacao.SemMaterias:
+                            <a href="/edital" class="btn btn-primary">Abrir Edital Verticalizado</a>
+                            break;
+                        case MotivoIndisponibilidadeRotacao.SemDisponibilidadeSemanal:
+                            <a href="/conta/preferencias" class="btn btn-primary">Configurar Preferências de Estudo</a>
+                            break;
+                        default:
+                            <a href="/ciclo" class="btn btn-primary">Abrir Ciclo de Estudos</a>
+                            break;
+                    }
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+            <div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <h1 class="h3 mb-0">Estudar</h1>
+                    <span class="badge text-bg-primary">@Rotacao.NomeConcurso</span>
+                </div>
+                <p class="text-body-secondary mb-0">@Rotacao.CargoOrgao</p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge text-bg-secondary">Volta #@Rotacao.NumeroVolta</span>
+                <span class="badge text-bg-light border">
+                    Bloco @Rotacao.PosicaoBlocoAtual de @Rotacao.TotalBlocosAtivos ativo(s)
+                </span>
+                <a href="/ciclo" class="btn btn-outline-secondary btn-sm">Personalizar ciclo</a>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-8">
+                <div class="card shadow-sm border-primary">
+                    <div class="card-header bg-primary text-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge text-bg-light text-primary">Bloco atual (#@Rotacao.BlocoAtual.OrdemNaFila)</span>
+                            <span class="badge text-bg-dark">@Rotacao.BlocoAtual.SiglaMateria</span>
+                        </div>
+                        <span class="fw-semibold">
+                            Meta do bloco: @FormatarDuracao(Rotacao.BlocoAtual.DuracaoMinutos)
+                        </span>
+                    </div>
+
+                    <div class="card-body p-4">
+                        <h2 class="h3 mb-1">@Rotacao.BlocoAtual.NomeMateria</h2>
+                        <p class="text-body-secondary small mb-4">
+                            Relevância: Peso @Rotacao.BlocoAtual.PesoMateria de 5
+                        </p>
+
+                        <div class="p-3 bg-body-tertiary border rounded-3 mb-4">
+                            <div class="text-uppercase small fw-semibold text-body-secondary mb-2">
+                                Próximo tópico sugerido do edital
+                            </div>
+
+                            @if (TopicoSelecionado is not null)
+                            {
+                                @if (!string.IsNullOrWhiteSpace(TopicoSelecionado.TopicoPaiTitulo))
+                                {
+                                    <div class="small text-body-secondary mb-1">
+                                        @TopicoSelecionado.TopicoPaiTitulo
+                                    </div>
+                                }
+                                <div class="h5 mb-0">@TopicoSelecionado.Titulo</div>
+
+                                @if (Rotacao.TopicosFolhaMateria.Count > 1)
+                                {
+                                    <div class="mt-3">
+                                        <label for="seletor-topico-sugerido" class="form-label small text-body-secondary mb-1">
+                                            Outro tópico folha desta matéria
+                                        </label>
+                                        <select id="seletor-topico-sugerido"
+                                                class="form-select form-select-sm"
+                                                value="@TopicoSelecionado.Id"
+                                                disabled="@Processando"
+                                                @onchange="SelecionarTopico">
+                                            @foreach (var topico in Rotacao.TopicosFolhaMateria)
+                                            {
+                                                <option value="@topico.Id">@topico.CaminhoExibicao</option>
+                                            }
+                                        </select>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <p class="mb-2 text-body-secondary">
+                                    Esta matéria ainda não possui tópicos cadastrados no Edital Verticalizado.
+                                </p>
+                                <a href="/edital" class="btn btn-outline-primary btn-sm">
+                                    Cadastrar tópicos no Edital
+                                </a>
+                            }
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button"
+                                        class="btn btn-primary"
+                                        disabled="@Processando"
+                                        @onclick="() => AvancarBlocoAsync(concluido: true)">
+                                    @(Processando ? "Avançando..." : "Concluir bloco")
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        disabled="@Processando"
+                                        @onclick="() => AvancarBlocoAsync(concluido: false)">
+                                    Pular bloco
+                                </button>
+                            </div>
+
+                            <a href="/edital" class="btn btn-link btn-sm text-decoration-none px-0">
+                                Abrir Edital Verticalizado
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white py-3">
+                        <h2 class="h5 mb-0">Próximos na fila</h2>
+                        <small class="text-body-secondary">
+                            Apenas matérias ativas participam da rotação.
+                        </small>
+                    </div>
+
+                    @if (Rotacao.ProximosBlocos.Count == 0)
+                    {
+                        <div class="card-body text-body-secondary small">
+                            Este é o único bloco ativo na fila atual. Concluir ou pular iniciará uma nova volta neste mesmo bloco.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var proximo in Rotacao.ProximosBlocos)
+                            {
+                                <div @key="proximo.BlocoId" class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                    <div class="min-w-0">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge text-bg-light border">#@proximo.OrdemNaFila</span>
+                                            <span class="badge text-bg-dark">@proximo.SiglaMateria</span>
+                                        </div>
+                                        <div class="small fw-semibold text-truncate mt-1">@proximo.NomeMateria</div>
+                                    </div>
+                                    <span class="badge text-bg-light border flex-shrink-0">
+                                        @FormatarDuracao(proximo.DuracaoMinutos)
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="card-footer bg-white">
+                        <a href="/ciclo" class="btn btn-outline-primary btn-sm w-100">
+                            Ver fila completa e editar ciclo
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

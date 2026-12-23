@@ -1,0 +1,322 @@
+@page "/ciclo"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Ciclo de Estudos — Nomine</PageTitle>
+
+<div class="container py-4">
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @MensagemSucesso
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando Ciclo de Estudos...
+            </div>
+        </div>
+    }
+    else if (Ciclo is null || !Ciclo.PossuiConcursoAtivo)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Nenhum concurso ativo selecionado</h1>
+                <p class="text-body-secondary mb-4">
+                    Importe um edital ou cadastre um concurso para gerar automaticamente seu Ciclo de Estudos.
+                </p>
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                    <a href="/concursos" class="btn btn-outline-primary">Meus Concursos</a>
+                </div>
+            </div>
+        </div>
+    }
+    else if (!Ciclo.PossuiMaterias)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Cadastre matérias para montar seu ciclo</h1>
+                <p class="text-body-secondary mb-4">
+                    O concurso <strong>@Ciclo.NomeConcurso</strong> ainda não possui matérias no Edital Verticalizado.
+                </p>
+                <a href="/edital" class="btn btn-primary">Abrir Edital Verticalizado</a>
+            </div>
+        </div>
+    }
+    else if (!Ciclo.PossuiCicloGerado && !Ciclo.PossuiDisponibilidadeConfigurada)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Configure sua disponibilidade semanal</h1>
+                <p class="text-body-secondary mb-4">
+                    Para gerar o Ciclo de Estudos do concurso <strong>@Ciclo.NomeConcurso</strong>, informe quantas horas por semana você tem disponíveis para estudar.
+                </p>
+                <a href="/conta/preferencias" class="btn btn-primary">Configurar Preferências de Estudo</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h1 class="h3 mb-0">Ciclo de Estudos</h1>
+                            <span class="badge text-bg-primary">@Ciclo.NomeConcurso</span>
+                        </div>
+                        <p class="text-body-secondary mb-2">@Ciclo.CargoOrgao</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="badge text-bg-light border">
+                                Disponibilidade: @Ciclo.HorasSemanaisConfiguradas.ToString("0.##") h/sem
+                            </span>
+                            <span class="badge text-bg-light border">
+                                1 volta do ciclo: @FormatarDuracao(Ciclo.TotalMinutosAtivos)
+                            </span>
+                            <span class="badge text-bg-light border">
+                                Blocos ativos: @Ciclo.TotalBlocosAtivos
+                            </span>
+                            <span class="badge text-bg-secondary">
+                                Volta #@Ciclo.NumeroVolta
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="/estudar" class="btn btn-primary btn-sm">Ir para Estudar</a>
+                        <a href="/conta/preferencias" class="btn btn-outline-secondary btn-sm">Disponibilidade</a>
+                        <button type="button"
+                                class="btn btn-outline-danger btn-sm"
+                                disabled="@Processando"
+                                @onclick="AbrirConfirmacaoRegerar">
+                            Regerar ciclo
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (!Ciclo.PossuiDisponibilidadeConfigurada)
+        {
+            <div class="alert alert-warning d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                <span>Sua disponibilidade semanal está zerada. Configure suas horas semanais caso queira regerar o ciclo automaticamente.</span>
+                <a href="/conta/preferencias" class="btn btn-sm btn-outline-dark">Configurar horas</a>
+            </div>
+        }
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 py-3">
+                        <div>
+                            <h2 class="h5 mb-0">Fila de blocos</h2>
+                            <small class="text-body-secondary">
+                                Arraste pelo ícone ⋮⋮ ou use os botões de subir/descer para reordenar. Suas alterações manuais são preservadas.
+                            </small>
+                        </div>
+                        @if (Processando)
+                        {
+                            <span class="text-body-secondary small">
+                                <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                Salvando...
+                            </span>
+                        }
+                    </div>
+
+                    @if (Ciclo.Blocos.Count == 0)
+                    {
+                        <div class="card-body py-4 text-center text-body-secondary">
+                            Nenhum bloco cadastrado no ciclo. Ative ao menos uma matéria ao lado e clique em <strong>Regerar ciclo</strong>.
+                        </div>
+                    }
+                    else
+                    {
+                        <ListaOrdenavel CssClass="list-group list-group-flush"
+                                        Desabilitado="@(Processando || Ciclo.Blocos.Count < 2)"
+                                        AoReordenar="ReordenarPorArrasteAsync">
+                            @for (var i = 0; i < Ciclo.Blocos.Count; i++)
+                            {
+                                var indice = i;
+                                var bloco = Ciclo.Blocos[i];
+
+                                <div @key="bloco.Id"
+                                     data-item-id="@bloco.Id"
+                                     class="list-group-item py-3 @ObterClasseItemBloco(bloco)">
+                                    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary drag-handle px-2"
+                                                    style="cursor: grab;"
+                                                    title="Arrastar para reordenar"
+                                                    aria-label="Arrastar bloco @bloco.NomeMateria"
+                                                    disabled="@(Processando || Ciclo.Blocos.Count < 2)">
+                                                ⋮⋮
+                                            </button>
+
+                                            <span class="badge text-bg-light border">#@bloco.Ordem</span>
+                                            <span class="badge text-bg-dark">@bloco.SiglaMateria</span>
+
+                                            <div class="min-w-0">
+                                                <div class="fw-semibold text-truncate">@bloco.NomeMateria</div>
+                                                <div class="small text-body-secondary d-flex flex-wrap gap-2">
+                                                    <span>Peso @bloco.PesoMateria/5</span>
+                                                    @if (bloco.EhBlocoAtual)
+                                                    {
+                                                        <span class="badge text-bg-primary">Bloco atual</span>
+                                                    }
+                                                    @if (bloco.MateriaPausada)
+                                                    {
+                                                        <span class="badge text-bg-warning text-dark">Pausada</span>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                            <select class="form-select form-select-sm"
+                                                    style="width: auto;"
+                                                    aria-label="Duração do bloco @bloco.Ordem (@bloco.NomeMateria)"
+                                                    value="@bloco.DuracaoMinutos"
+                                                    disabled="@Processando"
+                                                    @onchange="e => AlterarDuracaoBlocoAsync(bloco.Id, e)">
+                                                @foreach (var duracao in DuracoesPermitidas)
+                                                {
+                                                    <option value="@duracao">@duracao min</option>
+                                                }
+                                            </select>
+
+                                            <div class="btn-group btn-group-sm" role="group" aria-label="Reordenar bloco @bloco.Ordem">
+                                                <button type="button"
+                                                        class="btn btn-outline-secondary"
+                                                        title="Subir bloco"
+                                                        aria-label="Subir bloco @bloco.NomeMateria"
+                                                        disabled="@(Processando || indice == 0)"
+                                                        @onclick="() => MoverBlocoAsync(indice, -1)">
+                                                    ↑
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-outline-secondary"
+                                                        title="Descer bloco"
+                                                        aria-label="Descer bloco @bloco.NomeMateria"
+                                                        disabled="@(Processando || indice == Ciclo.Blocos.Count - 1)"
+                                                        @onclick="() => MoverBlocoAsync(indice, 1)">
+                                                    ↓
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </ListaOrdenavel>
+                    }
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white py-3">
+                        <h2 class="h5 mb-0">Matérias do concurso</h2>
+                        <small class="text-body-secondary">
+                            Ajuste relevância (sincronizada com o edital) ou pause matérias na rotação.
+                        </small>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        @foreach (var materia in Ciclo.Materias)
+                        {
+                            <div @key="materia.Id" class="list-group-item py-3 @(materia.PausadaNoCiclo ? "bg-light text-body-secondary" : string.Empty)">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <div class="min-w-0">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge @(materia.PausadaNoCiclo ? "text-bg-secondary" : "text-bg-dark")">@materia.Sigla</span>
+                                            <span class="fw-semibold text-truncate">@materia.Nome</span>
+                                        </div>
+                                        <div class="small text-body-secondary mt-1">
+                                            @materia.QuantidadeBlocos bloco(s) • @FormatarDuracao(materia.TotalMinutosNoCiclo)
+                                            @if (materia.PausadaNoCiclo)
+                                            {
+                                                <span class="badge text-bg-warning text-dark ms-1">Pausada</span>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex align-items-center justify-content-between gap-2">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <label class="small text-body-secondary mb-0" for="peso-mat-@materia.Id">Peso:</label>
+                                        <select id="peso-mat-@materia.Id"
+                                                class="form-select form-select-sm"
+                                                style="width: auto;"
+                                                aria-label="Peso da matéria @materia.Nome"
+                                                value="@materia.Peso"
+                                                disabled="@Processando"
+                                                @onchange="e => AlterarPesoMateriaAsync(materia.Id, e)">
+                                            @for (var p = 1; p <= 5; p++)
+                                            {
+                                                <option value="@p">@p</option>
+                                            }
+                                        </select>
+                                    </div>
+
+                                    <button type="button"
+                                            class="btn btn-sm @(materia.PausadaNoCiclo ? "btn-outline-success" : "btn-outline-warning")"
+                                            disabled="@Processando"
+                                            @onclick="() => AlternarPausaMateriaAsync(materia.Id, !materia.PausadaNoCiclo)">
+                                        @(materia.PausadaNoCiclo ? "Reativar" : "Pausar")
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="card-footer bg-white small text-body-secondary">
+                        Alterações de peso não sobrescrevem sua fila personalizada automaticamente. Use <strong>Regerar ciclo</strong> quando quiser recalcular tudo pelos pesos atuais.
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (ExibirConfirmacaoRegerar)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="tituloModalRegerar">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="tituloModalRegerar">Regerar ciclo de estudos?</h2>
+                    <button type="button" class="btn-close" aria-label="Fechar" disabled="@Processando" @onclick="CancelarConfirmacaoRegerar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">
+                        A fila atual será recalculada integralmente com base nos pesos das <strong>matérias ativas</strong> e na sua <strong>disponibilidade semanal vigente</strong>.
+                    </p>
+                    <p class="text-body-secondary small mb-0">
+                        Ajustes manuais de ordem e duração dos blocos serão substituídos, e a rotação voltará ao primeiro bloco da nova fila.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@Processando" @onclick="CancelarConfirmacaoRegerar">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-danger" disabled="@Processando" @onclick="ConfirmarRegerarCicloAsync">
+                        @(Processando ? "Regerando..." : "Confirmar regeração")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-backdrop fade show"></div>
+}

@@ -29,6 +29,10 @@ public sealed class MateriaConfiguration : IEntityTypeConfiguration<Materia>
         builder.Property(m => m.Ordem)
             .IsRequired();
 
+        builder.Property(m => m.PausadaNoCiclo)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         builder.HasIndex(m => new { m.ConcursoId, m.Ordem })
             .HasDatabaseName("IX_Materias_ConcursoId_Ordem");
 

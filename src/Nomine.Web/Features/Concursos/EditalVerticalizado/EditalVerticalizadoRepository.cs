@@ -132,12 +132,53 @@ public sealed class EditalVerticalizadoRepository(IDbContextFactory<ApplicationD
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
 
-        var existe = await context.Materias
-            .AnyAsync(m => m.Id == materiaId && m.Concurso.UsuarioId == usuarioId, cancellationToken);
+        var materia = await context.Materias
+            .AsNoTracking()
+            .Where(m => m.Id == materiaId && m.Concurso.UsuarioId == usuarioId)
+            .Select(m => new { m.Id, m.ConcursoId })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (!existe)
+        if (materia is null)
         {
             return false;
+        }
+
+        var blocosRemovidosIds = await context.BlocosCiclo
+            .AsNoTracking()
+            .Where(b => b.MateriaId == materiaId)
+            .Select(b => b.Id)
+            .ToListAsync(cancellationToken);
+
+        if (blocosRemovidosIds.Count > 0)
+        {
+            await context.BlocosCiclo
+                .Where(b => b.MateriaId == materiaId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            var ciclo = await context.CiclosEstudo
+                .FirstOrDefaultAsync(c => c.ConcursoId == materia.ConcursoId, cancellationToken);
+
+            if (ciclo is not null)
+            {
+                if (ciclo.BlocoAtualId.HasValue && blocosRemovidosIds.Contains(ciclo.BlocoAtualId.Value))
+                {
+                    ciclo.BlocoAtualId = null;
+                }
+
+                var blocosRestantes = await context.BlocosCiclo
+                    .Where(b => b.CicloEstudoId == ciclo.Id)
+                    .OrderBy(b => b.Ordem)
+                    .ThenBy(b => b.Id)
+                    .ToListAsync(cancellationToken);
+
+                for (var i = 0; i < blocosRestantes.Count; i++)
+                {
+                    blocosRestantes[i].Ordem = i + 1;
+                }
+
+                ciclo.AtualizadoEmUtc = DateTime.UtcNow;
+                await context.SaveChangesAsync(cancellationToken);
+            }
         }
 
         await context.Topicos

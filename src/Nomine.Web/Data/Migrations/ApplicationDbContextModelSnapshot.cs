@@ -155,6 +155,68 @@ namespace Nomine.Web.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Nomine.Web.Data.Entities.BlocoCiclo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CicloEstudoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DuracaoMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MateriaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MateriaId")
+                        .HasDatabaseName("IX_BlocosCiclo_MateriaId");
+
+                    b.HasIndex("CicloEstudoId", "Ordem")
+                        .HasDatabaseName("IX_BlocosCiclo_CicloEstudoId_Ordem");
+
+                    b.ToTable("BlocosCiclo", (string)null);
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.CicloEstudo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("BlocoAtualId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ConcursoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NumeroVolta")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConcursoId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CiclosEstudo_ConcursoId");
+
+                    b.ToTable("CiclosEstudo", (string)null);
+                });
+
             modelBuilder.Entity("Nomine.Web.Data.Entities.Concurso", b =>
                 {
                     b.Property<int>("Id")
@@ -222,6 +284,11 @@ namespace Nomine.Web.Data.Migrations
 
                     b.Property<int>("Ordem")
                         .HasColumnType("int");
+
+                    b.Property<bool>("PausadaNoCiclo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<int>("Peso")
                         .HasColumnType("int");
@@ -461,6 +528,36 @@ namespace Nomine.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Nomine.Web.Data.Entities.BlocoCiclo", b =>
+                {
+                    b.HasOne("Nomine.Web.Data.Entities.CicloEstudo", "CicloEstudo")
+                        .WithMany("Blocos")
+                        .HasForeignKey("CicloEstudoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Nomine.Web.Data.Entities.Materia", "Materia")
+                        .WithMany("BlocosCiclo")
+                        .HasForeignKey("MateriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CicloEstudo");
+
+                    b.Navigation("Materia");
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.CicloEstudo", b =>
+                {
+                    b.HasOne("Nomine.Web.Data.Entities.Concurso", "Concurso")
+                        .WithOne("CicloEstudo")
+                        .HasForeignKey("Nomine.Web.Data.Entities.CicloEstudo", "ConcursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concurso");
+                });
+
             modelBuilder.Entity("Nomine.Web.Data.Entities.Concurso", b =>
                 {
                     b.HasOne("Nomine.Web.Data.Entities.Usuario", "Usuario")
@@ -512,13 +609,22 @@ namespace Nomine.Web.Data.Migrations
                     b.Navigation("TopicoPai");
                 });
 
+            modelBuilder.Entity("Nomine.Web.Data.Entities.CicloEstudo", b =>
+                {
+                    b.Navigation("Blocos");
+                });
+
             modelBuilder.Entity("Nomine.Web.Data.Entities.Concurso", b =>
                 {
+                    b.Navigation("CicloEstudo");
+
                     b.Navigation("Materias");
                 });
 
             modelBuilder.Entity("Nomine.Web.Data.Entities.Materia", b =>
                 {
+                    b.Navigation("BlocosCiclo");
+
                     b.Navigation("Topicos");
                 });
 

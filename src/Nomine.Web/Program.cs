@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Nomine.Web.Components;
 using Nomine.Web.Data;
 using Nomine.Web.Data.Entities;
+using Nomine.Web.Features.Ciclo.GerenciarCiclo;
+using Nomine.Web.Features.Ciclo.RotacaoGuiada;
 using Nomine.Web.Features.Concursos.EditalVerticalizado;
 using Nomine.Web.Features.Concursos.ImportarEdital;
 using Nomine.Web.Features.Concursos.ListarConcursos;
@@ -131,6 +133,11 @@ builder.Services.AddScoped<IImportarEditalRepository, ImportarEditalRepository>(
 builder.Services.AddScoped<IImportarEditalService, ImportarEditalService>();
 builder.Services.AddScoped<IEditalVerticalizadoRepository, EditalVerticalizadoRepository>();
 builder.Services.AddScoped<IEditalVerticalizadoService, EditalVerticalizadoService>();
+
+builder.Services.AddScoped<IGerenciarCicloRepository, GerenciarCicloRepository>();
+builder.Services.AddScoped<IGerenciarCicloService, GerenciarCicloService>();
+builder.Services.AddScoped<IRotacaoGuiadaRepository, RotacaoGuiadaRepository>();
+builder.Services.AddScoped<IRotacaoGuiadaService, RotacaoGuiadaService>();
 
 var app = builder.Build();
 

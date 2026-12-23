@@ -14,4 +14,5 @@ public sealed class Concurso
 
     public Usuario Usuario { get; set; } = null!;
     public ICollection<Materia> Materias { get; set; } = [];
+    public CicloEstudo? CicloEstudo { get; set; }
 }
