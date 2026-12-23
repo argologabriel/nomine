@@ -31,7 +31,7 @@ Além de resolver um problema real, a Nomine é um projeto prático para consoli
 
 O escopo completo do produto está documentado em [`docs/PRD.md`](docs/PRD.md).
 
-### Implementado
+### Implementado (MVP 100% concluído)
 - [x] **Autenticação e Conta:** cadastro, login, logout, recuperação/redefinição de senha (ASP.NET Core Identity com mensagens em português) e preferências de estudo (meta de taxa de acerto e disponibilidade semanal).
 - [x] **Múltiplos Concursos Independentes:** criação, edição, exclusão e alternância de concurso ativo com isolamento total por usuário.
 - [x] **Edital Verticalizado Interativo:** estrutura hierárquica em até 3 níveis (**Matéria → Tópico → Subtópico**) com busca, edição contínua, gestão inline de materiais nos nós folha e métricas reais consolidadas por nível (tempo, questões, taxa de acerto e conclusão de materiais).
@@ -39,9 +39,11 @@ O escopo completo do produto está documentado em [`docs/PRD.md`](docs/PRD.md).
 - [x] **Ciclo de Estudos e Rotação Guiada:** geração automática proporcional aos pesos e horas semanais (blocos múltiplos de 15 min entre 30 e 90 min, divididos e intercalados), personalização com arrastar-e-soltar via **SortableJS** + controles acessíveis, preservação de edições manuais, regeração explícita e tela `/estudar` com sugestão do próximo tópico folha e material pendente, cronômetro integrado e avanço circular.
 - [x] **Materiais e Registro Detalhado de Sessões:** vínculo de materiais de teoria (PDF/aula por página, sem regressão em releituras) e cadernos de questões (parciais ou completos, exibindo total real acima da meta com barra limitada a 100%) aos nós folha, registro rápido/avulso (`/sessoes/registrar` e `/estudar`) e cronômetro auxiliar 100% client-side em JS puro (`wwwroot/js/cronometroEstudo.js`).
 - [x] **Histórico e Auditoria de Registros:** listagem paginada (`/sessoes/historico`) com filtros combináveis (matéria, tipo de atividade, intervalo de datas, busca textual insensível a acentos e ordenação), resumo do recorte filtrado, edição inline com validação compartilhada e exclusão com confirmação recalculando automaticamente o progresso dos materiais e do Edital Verticalizado.
+- [x] **Painel Inicial e Desempenho Individual:** cartões de resumo rápido na página inicial `/` (contagem regressiva para a prova, horas na semana atual, taxa de acerto geral e sequência de dias consecutivos) e painel `/desempenho` com recortes temporais (**Hoje**, **7 dias**, **30 dias**, **Todo o período**), variação frente ao período anterior e 3 gráficos analíticos com **Chart.js** (Volume diário, Acerto por matéria e Evolução do acerto frente à meta).
 
-### Em evolução (Próximas entregas do MVP)
-- [ ] **Painel de Desempenho Individual:** indicadores por período e gráficos analíticos com Chart.js comparados à meta do estudante.
+### Evolução futura (Versões 2 e 3 — Referência no PRD)
+- [ ] **Versão 2 (Retenção e Inteligência):** revisão espaçada automática (24h/7d/30d), projeção de fechamento do edital, diário de erros por tópico, simulados completos, Modo Reta Final e reaproveitamento entre concursos.
+- [ ] **Versão 3 (Ecossistema e Produtividade):** catálogo compartilhado de editais verticalizados e extensão de navegador para captura de questões.
 
 ---
 
@@ -81,7 +83,7 @@ Este repositório adota **Spec-Driven Development** para alinhar negócio, arqui
 | Camada / Área | Tecnologia |
 | :--- | :--- |
 | **Runtime & Linguagem** | .NET 10, C# (`Nullable` e `ImplicitUsings` habilitados, solução `.slnx`) |
-| **Frontend / Web** | Blazor Web App (Interactive Server), Bootstrap 5.3, SortableJS (JS Interop) |
+| **Frontend / Web** | Blazor Web App (Interactive Server), Bootstrap 5.3, SortableJS e Chart.js (JS Interop) |
 | **Persistência** | SQL Server 2022 (Docker), Entity Framework Core 10 (Fluent API) |
 | **Autenticação** | ASP.NET Core Identity |
 | **Extração de Editais (IA)** | Google Gemini API (HTTP + JSON) com fallback `Mock` |
@@ -109,9 +111,10 @@ Nomine/
 │       │   ├── Conta/
 │       │   ├── Concursos/
 │       │   ├── Ciclo/
-│       │   └── Sessoes/
+│       │   ├── Sessoes/
+│       │   └── Desempenho/
 │       ├── Infrastructure/             # Autenticação, E-mail (dev) e Extrator de IA
-│       ├── wwwroot/                    # Assets locais (Bootstrap, SortableJS) e módulos JS Interop
+│       ├── wwwroot/                    # Assets locais (Bootstrap, SortableJS, Chart.js) e módulos JS Interop
 │       └── Program.cs
 ├── docker-compose.yml                  # SQL Server 2022 para desenvolvimento local
 ├── dotnet-tools.json                   # Ferramenta local dotnet-ef 10
