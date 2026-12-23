@@ -23,11 +23,18 @@
                                 <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Início</NavLink>
                             </li>
                             <li class="nav-item">
-                                <NavLink class="nav-link" href="/conta/preferencias">Preferências de Estudo</NavLink>
+                                <NavLink class="nav-link" href="/edital">Edital</NavLink>
+                            </li>
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/concursos">Concursos</NavLink>
+                            </li>
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/conta/preferencias">Preferências</NavLink>
                             </li>
                         </ul>
 
                         <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2 gap-lg-3">
+                            <ConcursoAtivoBadge />
                             <span class="navbar-text text-light small">
                                 Olá, <strong>@ObterNomeUsuario(auth.User)</strong>
                             </span>

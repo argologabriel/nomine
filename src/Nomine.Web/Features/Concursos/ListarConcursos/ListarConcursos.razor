@@ -1,0 +1,239 @@
+@page "/concursos"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Meus Concursos — Nomine</PageTitle>
+
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Meus Concursos</h1>
+            <p class="text-body-secondary mb-0">
+                Gerencie seus concursos independentes e escolha qual é o concurso ativo no momento.
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+            <button type="button" class="btn btn-outline-primary" @onclick="AbrirFormularioCriacao">
+                Novo concurso manual
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @MensagemSucesso
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (ExibirFormularioCriacao)
+    {
+        <div class="card shadow-sm mb-4 border-primary-subtle">
+            <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Novo concurso manual</span>
+                <button type="button" class="btn-close" aria-label="Fechar" @onclick="FecharFormularios"></button>
+            </div>
+            <div class="card-body">
+                <EditForm Model="RequisicaoCriacao" OnValidSubmit="CriarAsync">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="criar-nome" class="form-label">Nome do concurso</label>
+                            <InputText id="criar-nome" class="form-control" @bind-Value="RequisicaoCriacao.Nome" placeholder="Ex.: Concurso TCU 2026" />
+                            <ValidationMessage For="() => RequisicaoCriacao.Nome" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="criar-cargo" class="form-label">Cargo / Órgão</label>
+                            <InputText id="criar-cargo" class="form-control" @bind-Value="RequisicaoCriacao.CargoOrgao" placeholder="Ex.: Auditor Federal — TCU" />
+                            <ValidationMessage For="() => RequisicaoCriacao.CargoOrgao" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="criar-banca" class="form-label">Banca (opcional)</label>
+                            <InputText id="criar-banca" class="form-control" @bind-Value="RequisicaoCriacao.Banca" placeholder="Ex.: CEBRASPE, FGV, FCC" />
+                            <ValidationMessage For="() => RequisicaoCriacao.Banca" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="criar-data" class="form-label">Data da prova (opcional)</label>
+                            <InputDate id="criar-data" class="form-control" @bind-Value="RequisicaoCriacao.DataProva" />
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="FecharFormularios" disabled="@Processando">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@Processando">
+                            @(Processando ? "Salvando..." : "Criar concurso")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (ExibirFormularioEdicao)
+    {
+        <div class="card shadow-sm mb-4 border-warning-subtle">
+            <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Editar concurso</span>
+                <button type="button" class="btn-close" aria-label="Fechar" @onclick="FecharFormularios"></button>
+            </div>
+            <div class="card-body">
+                <EditForm Model="RequisicaoEdicao" OnValidSubmit="SalvarEdicaoAsync">
+                    <DataAnnotationsValidator />
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label for="editar-nome" class="form-label">Nome do concurso</label>
+                            <InputText id="editar-nome" class="form-control" @bind-Value="RequisicaoEdicao.Nome" />
+                            <ValidationMessage For="() => RequisicaoEdicao.Nome" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="editar-cargo" class="form-label">Cargo / Órgão</label>
+                            <InputText id="editar-cargo" class="form-control" @bind-Value="RequisicaoEdicao.CargoOrgao" />
+                            <ValidationMessage For="() => RequisicaoEdicao.CargoOrgao" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="editar-banca" class="form-label">Banca (opcional)</label>
+                            <InputText id="editar-banca" class="form-control" @bind-Value="RequisicaoEdicao.Banca" />
+                            <ValidationMessage For="() => RequisicaoEdicao.Banca" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label for="editar-data" class="form-label">Data da prova (opcional)</label>
+                            <InputDate id="editar-data" class="form-control" @bind-Value="RequisicaoEdicao.DataProva" />
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="FecharFormularios" disabled="@Processando">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@Processando">
+                            @(Processando ? "Salvando..." : "Salvar alterações")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando concursos...
+            </div>
+        </div>
+    }
+    else if (Concursos.Count == 0)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h2 class="h5 mb-2">Você ainda não cadastrou nenhum concurso</h2>
+                <p class="text-body-secondary mb-4">
+                    Importe o conteúdo programático em PDF ou texto com IA, ou crie um concurso manualmente para montar seu Edital Verticalizado.
+                </p>
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                    <button type="button" class="btn btn-outline-primary" @onclick="AbrirFormularioCriacao">
+                        Criar concurso manual
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var concurso in Concursos)
+            {
+                <div class="col-12 col-lg-6">
+                    <div class="card h-100 shadow-sm @(concurso.Ativo ? "border-primary" : string.Empty)">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <h2 class="h5 mb-1">@concurso.Nome</h2>
+                                    <p class="text-body-secondary small mb-0">@concurso.CargoOrgao</p>
+                                </div>
+                                @if (concurso.Ativo)
+                                {
+                                    <span class="badge text-bg-primary">Concurso ativo</span>
+                                }
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-2 my-3">
+                                @if (!string.IsNullOrWhiteSpace(concurso.Banca))
+                                {
+                                    <span class="badge text-bg-light border">Banca: @concurso.Banca</span>
+                                }
+                                @if (concurso.DataProva.HasValue)
+                                {
+                                    <span class="badge text-bg-light border">Prova: @concurso.DataProva.Value.ToString("dd/MM/yyyy")</span>
+                                }
+                                <span class="badge text-bg-secondary">@concurso.TotalMaterias matéria(s)</span>
+                                <span class="badge text-bg-secondary">@concurso.TotalTopicos tópico(s)</span>
+                            </div>
+
+                            @if (ConcursoParaExcluirId == concurso.Id)
+                            {
+                                <div class="alert alert-warning py-2 px-3 small mb-3">
+                                    <p class="mb-2 fw-semibold">
+                                        Confirmar exclusão de "@concurso.Nome" e toda a sua estrutura de matérias e tópicos?
+                                    </p>
+                                    <div class="d-flex gap-2">
+                                        <button type="button"
+                                                class="btn btn-danger btn-sm"
+                                                disabled="@Processando"
+                                                @onclick="() => ConfirmarExclusaoAsync(concurso.Id)">
+                                            Sim, excluir
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-outline-secondary btn-sm"
+                                                disabled="@Processando"
+                                                @onclick="CancelarExclusao">
+                                            Cancelar
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+
+                            <div class="mt-auto d-flex flex-wrap gap-2 pt-2 border-top">
+                                @if (concurso.Ativo)
+                                {
+                                    <a href="/edital" class="btn btn-primary btn-sm">Abrir Edital</a>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="btn btn-outline-primary btn-sm"
+                                            disabled="@Processando"
+                                            @onclick="() => DefinirAtivoAsync(concurso.Id)">
+                                        Definir como ativo
+                                    </button>
+                                }
+
+                                <button type="button"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        disabled="@Processando"
+                                        @onclick="() => AbrirFormularioEdicao(concurso)">
+                                    Editar
+                                </button>
+
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm ms-auto"
+                                        disabled="@Processando"
+                                        @onclick="() => SolicitarExclusao(concurso.Id)">
+                                    Excluir
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

@@ -3,6 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using Nomine.Web.Components;
 using Nomine.Web.Data;
 using Nomine.Web.Data.Entities;
+using Nomine.Web.Features.Concursos.EditalVerticalizado;
+using Nomine.Web.Features.Concursos.ImportarEdital;
+using Nomine.Web.Features.Concursos.ListarConcursos;
 using Nomine.Web.Features.Conta.Cadastrar;
 using Nomine.Web.Features.Conta.EsqueciSenha;
 using Nomine.Web.Features.Conta.Login;
@@ -11,6 +14,7 @@ using Nomine.Web.Features.Conta.RedefinirSenha;
 using Nomine.Web.Features.Conta.Sair;
 using Nomine.Web.Infrastructure.Autenticacao;
 using Nomine.Web.Infrastructure.Email;
+using Nomine.Web.Infrastructure.IA;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -65,6 +69,7 @@ builder.Services.AddIdentityCore<Usuario>(options =>
 
 builder.Services.AddScoped<IEmailSender<Usuario>, EmailSenderDev>();
 builder.Services.AddScoped<IUsuarioAtualService, UsuarioAtualService>();
+builder.Services.AddScoped<IExtratorEditalService, ExtratorEditalMockService>();
 
 builder.Services.AddScoped<IPreferenciasEstudoRepository, PreferenciasEstudoRepository>();
 builder.Services.AddScoped<IPreferenciasEstudoService, PreferenciasEstudoService>();
@@ -73,6 +78,13 @@ builder.Services.AddScoped<ILoginService, LoginService>();
 builder.Services.AddScoped<ISairService, SairService>();
 builder.Services.AddScoped<IEsqueciSenhaService, EsqueciSenhaService>();
 builder.Services.AddScoped<IRedefinirSenhaService, RedefinirSenhaService>();
+
+builder.Services.AddScoped<IListarConcursosRepository, ListarConcursosRepository>();
+builder.Services.AddScoped<IListarConcursosService, ListarConcursosService>();
+builder.Services.AddScoped<IImportarEditalRepository, ImportarEditalRepository>();
+builder.Services.AddScoped<IImportarEditalService, ImportarEditalService>();
+builder.Services.AddScoped<IEditalVerticalizadoRepository, EditalVerticalizadoRepository>();
+builder.Services.AddScoped<IEditalVerticalizadoService, EditalVerticalizadoService>();
 
 var app = builder.Build();
 

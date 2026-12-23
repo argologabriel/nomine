@@ -1,0 +1,350 @@
+@page "/concursos/importar"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Importar Edital — Nomine</PageTitle>
+
+<div class="container py-4" style="max-width: 980px;">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+        <div>
+            <h1 class="h3 mb-1">Importar Edital (IA)</h1>
+            <p class="text-body-secondary mb-0">
+                Envie o PDF do edital (até 10 MB) ou cole o conteúdo programático e revise toda a estrutura antes de salvar.
+            </p>
+        </div>
+        <a href="/concursos" class="btn btn-outline-secondary btn-sm">Voltar para Concursos</a>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger" role="alert">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                <span>@MensagemErro</span>
+                @if (ExibirFallbackManual)
+                {
+                    <button type="button" class="btn btn-outline-danger btn-sm text-nowrap" @onclick="ContinuarManualmente">
+                        Continuar manualmente
+                    </button>
+                }
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemInfo))
+    {
+        <div class="alert alert-info alert-dismissible fade show" role="alert">
+            @MensagemInfo
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!EmRevisao)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-body-tertiary fw-semibold">
+                1. Dados iniciais do concurso (opcional — podem ser ajustados na revisão)
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="meta-nome" class="form-label">Nome do concurso</label>
+                        <input id="meta-nome" class="form-control" @bind="Rascunho.Nome" placeholder="Ex.: Concurso TRF 2026" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="meta-cargo" class="form-label">Cargo / Órgão</label>
+                        <input id="meta-cargo" class="form-control" @bind="Rascunho.CargoOrgao" placeholder="Ex.: Analista Judiciário — TRF" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="meta-banca" class="form-label">Banca</label>
+                        <input id="meta-banca" class="form-control" @bind="Rascunho.Banca" placeholder="Ex.: FCC, FGV, CEBRASPE" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="meta-data" class="form-label">Data da prova</label>
+                        <InputDate id="meta-data" class="form-control" @bind-Value="Rascunho.DataProva" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white pb-0">
+                <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button type="button"
+                                class="nav-link @(ModoEntradaPdf ? "active" : string.Empty)"
+                                @onclick="() => AlterarModoEntrada(true)"
+                                disabled="@Extraindo">
+                            Enviar PDF (até 10 MB)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button type="button"
+                                class="nav-link @(!ModoEntradaPdf ? "active" : string.Empty)"
+                                @onclick="() => AlterarModoEntrada(false)"
+                                disabled="@Extraindo">
+                            Colar texto do edital
+                        </button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body p-4">
+                @if (ModoEntradaPdf)
+                {
+                    <div class="mb-3">
+                        <label for="arquivo-pdf" class="form-label">Selecione o arquivo PDF do edital</label>
+                        <InputFile id="arquivo-pdf"
+                                   class="form-control"
+                                   OnChange="AoSelecionarArquivo"
+                                   accept=".pdf,application/pdf"
+                                   disabled="@Extraindo" />
+                        <div class="form-text">
+                            Tamanho máximo permitido: 10 MB. Em ambiente de desenvolvimento, a extração utiliza provedor Mock desacoplado.
+                        </div>
+                        @if (ArquivoSelecionado is not null)
+                        {
+                            <div class="small text-body-secondary mt-2">
+                                Arquivo selecionado: <strong>@ArquivoSelecionado.Name</strong> (@FormatarTamanho(ArquivoSelecionado.Size))
+                            </div>
+                        }
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button"
+                                class="btn btn-primary"
+                                disabled="@(Extraindo || ArquivoSelecionado is null)"
+                                @onclick="ExtrairDePdfAsync">
+                            @if (Extraindo)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Extraindo edital...</span>
+                            }
+                            else
+                            {
+                                <span>Extrair edital do PDF</span>
+                            }
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                disabled="@Extraindo"
+                                @onclick="ContinuarManualmente">
+                            Montar manualmente
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <label for="texto-edital" class="form-label">Conteúdo programático</label>
+                        <textarea id="texto-edital"
+                                  class="form-control"
+                                  rows="10"
+                                  @bind="TextoRequest.TextoConteudoProgramatico"
+                                  disabled="@Extraindo"
+                                  placeholder="Exemplo:&#10;LÍNGUA PORTUGUESA (peso 4)&#10;1. Compreensão de textos&#10;  1.1 Coesão e coerência&#10;2. Crase&#10;&#10;DIREITO CONSTITUCIONAL (peso 5)&#10;1. Direitos fundamentais"></textarea>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button"
+                                class="btn btn-primary"
+                                disabled="@Extraindo"
+                                @onclick="ExtrairDeTextoAsync">
+                            @if (Extraindo)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                <span>Processando texto...</span>
+                            }
+                            else
+                            {
+                                <span>Extrair edital do texto</span>
+                            }
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                disabled="@Extraindo"
+                                @onclick="ContinuarManualmente">
+                            Montar manualmente
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Revisão Pré-Criação — Dados do Concurso</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="VoltarParaEntrada" disabled="@Salvando">
+                    Voltar à importação
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <label for="rev-nome" class="form-label">Nome do concurso *</label>
+                        <input id="rev-nome" class="form-control" @bind="Rascunho.Nome" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="rev-cargo" class="form-label">Cargo / Órgão *</label>
+                        <input id="rev-cargo" class="form-control" @bind="Rascunho.CargoOrgao" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="rev-banca" class="form-label">Banca (opcional)</label>
+                        <input id="rev-banca" class="form-control" @bind="Rascunho.Banca" />
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="rev-data" class="form-label">Data da prova (opcional)</label>
+                        <InputDate id="rev-data" class="form-control" @bind-Value="Rascunho.DataProva" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Rascunho.Materias.Count >= 2)
+        {
+            <div class="card shadow-sm mb-4 border-info-subtle">
+                <div class="card-body">
+                    <div class="fw-semibold mb-2">Mesclar duas matérias</div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-4">
+                            <label for="mesclar-origem" class="form-label small mb-1">Matéria de origem (será removida)</label>
+                            <select id="mesclar-origem" class="form-select form-select-sm" @bind="IndiceMesclarOrigem">
+                                @for (var i = 0; i < Rascunho.Materias.Count; i++)
+                                {
+                                    var idx = i;
+                                    <option value="@idx">@(string.IsNullOrWhiteSpace(Rascunho.Materias[idx].Nome) ? $"Matéria {idx + 1}" : Rascunho.Materias[idx].Nome)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label for="mesclar-destino" class="form-label small mb-1">Matéria de destino (recebe os tópicos)</label>
+                            <select id="mesclar-destino" class="form-select form-select-sm" @bind="IndiceMesclarDestino">
+                                @for (var i = 0; i < Rascunho.Materias.Count; i++)
+                                {
+                                    var idx = i;
+                                    <option value="@idx">@(string.IsNullOrWhiteSpace(Rascunho.Materias[idx].Nome) ? $"Matéria {idx + 1}" : Rascunho.Materias[idx].Nome)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <button type="button" class="btn btn-outline-primary btn-sm w-100" @onclick="MesclarMaterias">
+                                Mesclar matérias
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Estrutura do Edital (@Rascunho.Materias.Count matéria(s))</h2>
+            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="AdicionarMateria">
+                + Adicionar matéria
+            </button>
+        </div>
+
+        @for (var mIdx = 0; mIdx < Rascunho.Materias.Count; mIdx++)
+        {
+            var materia = Rascunho.Materias[mIdx];
+            var indiceMateria = mIdx;
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-header bg-body-tertiary">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small mb-1">Matéria *</label>
+                            <input class="form-control form-control-sm" @bind="materia.Nome" placeholder="Nome da matéria" />
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small mb-1">Sigla *</label>
+                            <input class="form-control form-control-sm" @bind="materia.Sigla" maxlength="15" placeholder="Ex.: LP" />
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <label class="form-label small mb-1">Peso (1 a 5)</label>
+                            <input type="number" class="form-control form-control-sm" @bind="materia.Peso" min="1" max="5" />
+                        </div>
+                        <div class="col-12 col-md-3 d-flex justify-content-md-end gap-2">
+                            <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => AdicionarTopico(indiceMateria)">
+                                + Tópico
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => RemoverMateria(indiceMateria)">
+                                Remover
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    @if (materia.Topicos.Count == 0)
+                    {
+                        <p class="text-body-secondary small mb-0">
+                            Nenhum tópico cadastrado nesta matéria. Clique em "+ Tópico" para adicionar.
+                        </p>
+                    }
+                    else
+                    {
+                        @for (var tIdx = 0; tIdx < materia.Topicos.Count; tIdx++)
+                        {
+                            var topico = materia.Topicos[tIdx];
+                            var indiceTopico = tIdx;
+
+                            <div class="border rounded p-3 mb-2 bg-white">
+                                <div class="d-flex flex-column flex-sm-row gap-2 align-items-sm-center mb-2">
+                                    <span class="badge text-bg-secondary">Tópico @(indiceTopico + 1)</span>
+                                    <input class="form-control form-control-sm" @bind="topico.Titulo" placeholder="Título do tópico" />
+                                    <div class="d-flex gap-1 flex-shrink-0">
+                                        <button type="button"
+                                                class="btn btn-outline-primary btn-sm text-nowrap"
+                                                @onclick="() => AdicionarSubtopico(indiceMateria, indiceTopico)">
+                                            + Subtópico
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-sm"
+                                                @onclick="() => RemoverTopico(indiceMateria, indiceTopico)">
+                                            Remover
+                                        </button>
+                                    </div>
+                                </div>
+
+                                @if (topico.Subtopicos.Count > 0)
+                                {
+                                    <div class="ps-3 border-start ms-2 mt-2">
+                                        @for (var sIdx = 0; sIdx < topico.Subtopicos.Count; sIdx++)
+                                        {
+                                            var subtopico = topico.Subtopicos[sIdx];
+                                            var indiceSubtopico = sIdx;
+
+                                            <div class="d-flex gap-2 align-items-center mb-2">
+                                                <span class="badge text-bg-light border">Sub</span>
+                                                <input class="form-control form-control-sm" @bind="subtopico.Titulo" placeholder="Título do subtópico" />
+                                                <button type="button"
+                                                        class="btn btn-outline-danger btn-sm"
+                                                        @onclick="() => RemoverSubtopico(indiceMateria, indiceTopico, indiceSubtopico)">
+                                                    ×
+                                                </button>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="/concursos" class="btn btn-outline-secondary">Cancelar</a>
+            <button type="button" class="btn btn-primary" disabled="@Salvando" @onclick="SalvarEditalAsync">
+                @if (Salvando)
+                {
+                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                    <span>Salvando concurso...</span>
+                }
+                else
+                {
+                    <span>Salvar concurso e abrir Edital</span>
+                }
+            </button>
+        </div>
+    }
+</div>

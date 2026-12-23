@@ -8,6 +8,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     : IdentityDbContext<Usuario>(options)
 {
     public DbSet<PreferenciaEstudo> PreferenciasEstudo => Set<PreferenciaEstudo>();
+    public DbSet<Concurso> Concursos => Set<Concurso>();
+    public DbSet<Materia> Materias => Set<Materia>();
+    public DbSet<Topico> Topicos => Set<Topico>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

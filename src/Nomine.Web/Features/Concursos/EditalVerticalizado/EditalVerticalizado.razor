@@ -1,0 +1,356 @@
+@page "/edital"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Edital Verticalizado — Nomine</PageTitle>
+
+<div class="container py-4">
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @MensagemSucesso
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando Edital Verticalizado...
+            </div>
+        </div>
+    }
+    else if (Edital is null)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center">
+                <h1 class="h4 mb-2">Nenhum concurso ativo selecionado</h1>
+                <p class="text-body-secondary mb-4">
+                    Importe um edital em PDF ou texto ou cadastre seu primeiro concurso manualmente para visualizar o Edital Verticalizado.
+                </p>
+                <div class="d-flex justify-content-center flex-wrap gap-2">
+                    <a href="/concursos/importar" class="btn btn-primary">Importar edital (IA)</a>
+                    <a href="/concursos" class="btn btn-outline-primary">Ir para Meus Concursos</a>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
+                    <div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <h1 class="h3 mb-0">@Edital.NomeConcurso</h1>
+                            <span class="badge text-bg-primary">Concurso ativo</span>
+                        </div>
+                        <p class="text-body-secondary mb-2">@Edital.CargoOrgao</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            @if (!string.IsNullOrWhiteSpace(Edital.Banca))
+                            {
+                                <span class="badge text-bg-light border">Banca: @Edital.Banca</span>
+                            }
+                            @if (Edital.DataProva.HasValue)
+                            {
+                                <span class="badge text-bg-light border">Prova: @Edital.DataProva.Value.ToString("dd/MM/yyyy")</span>
+                            }
+                            <span class="badge text-bg-light border">Tempo: @FormatarTempo(Edital.MetricasGerais.TempoEstudadoMinutos)</span>
+                            <span class="badge text-bg-light border">Questões: @Edital.MetricasGerais.QuestoesFeitas</span>
+                            <span class="badge text-bg-light border">Acerto: @Edital.MetricasGerais.TaxaAcertoPercentual.ToString("0.#")%</span>
+                            <span class="badge text-bg-light border">Conclusão: @Edital.MetricasGerais.ConclusaoMateriaisPercentual.ToString("0.#")%</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="/concursos" class="btn btn-outline-secondary btn-sm">Trocar concurso</a>
+                        <button type="button" class="btn btn-primary btn-sm" @onclick="AbrirNovaMateria">
+                            + Nova matéria
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (ExibirFormularioMateria)
+        {
+            <div class="card shadow-sm mb-4 border-primary-subtle">
+                <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">@(RequisicaoMateria.Id.HasValue ? "Editar matéria" : "Nova matéria")</span>
+                    <button type="button" class="btn-close" aria-label="Fechar" @onclick="FecharFormularios"></button>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="RequisicaoMateria" OnValidSubmit="SalvarMateriaAsync">
+                        <DataAnnotationsValidator />
+                        <div class="row g-3">
+                            <div class="col-12 col-md-6">
+                                <label for="mat-nome" class="form-label">Nome da matéria</label>
+                                <InputText id="mat-nome" class="form-control" @bind-Value="RequisicaoMateria.Nome" placeholder="Ex.: Direito Constitucional" />
+                                <ValidationMessage For="() => RequisicaoMateria.Nome" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label for="mat-sigla" class="form-label">Sigla</label>
+                                <InputText id="mat-sigla" class="form-control" @bind-Value="RequisicaoMateria.Sigla" placeholder="Ex.: DC" />
+                                <ValidationMessage For="() => RequisicaoMateria.Sigla" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label for="mat-peso" class="form-label">Peso (1 a 5)</label>
+                                <InputNumber id="mat-peso" class="form-control" @bind-Value="RequisicaoMateria.Peso" min="1" max="5" />
+                                <ValidationMessage For="() => RequisicaoMateria.Peso" class="text-danger small mt-1" />
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end gap-2 mt-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FecharFormularios" disabled="@Processando">Cancelar</button>
+                            <button type="submit" class="btn btn-primary btn-sm" disabled="@Processando">
+                                @(Processando ? "Salvando..." : "Salvar matéria")
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+
+        @if (ExibirFormularioTopico)
+        {
+            <div class="card shadow-sm mb-4 border-info-subtle">
+                <div class="card-header bg-body-tertiary d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">@TituloFormularioTopico</span>
+                    <button type="button" class="btn-close" aria-label="Fechar" @onclick="FecharFormularios"></button>
+                </div>
+                <div class="card-body">
+                    <EditForm Model="RequisicaoTopico" OnValidSubmit="SalvarTopicoAsync">
+                        <DataAnnotationsValidator />
+                        <div class="mb-3">
+                            <label for="top-titulo" class="form-label">Título</label>
+                            <InputText id="top-titulo" class="form-control" @bind-Value="RequisicaoTopico.Titulo" placeholder="Ex.: Princípios fundamentais" />
+                            <ValidationMessage For="() => RequisicaoTopico.Titulo" class="text-danger small mt-1" />
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="FecharFormularios" disabled="@Processando">Cancelar</button>
+                            <button type="submit" class="btn btn-primary btn-sm" disabled="@Processando">
+                                @(Processando ? "Salvando..." : "Salvar")
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        }
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-body py-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-8">
+                        <div class="input-group">
+                            <input type="search"
+                                   class="form-control"
+                                   placeholder="Buscar por matéria, sigla, tópico ou subtópico..."
+                                   @bind="TermoBusca"
+                                   @bind:event="oninput"
+                                   @onkeyup="AoDigitarBuscaAsync" />
+                            <button type="button" class="btn btn-outline-primary" @onclick="ExecutarBuscaAsync">Buscar</button>
+                            @if (!string.IsNullOrWhiteSpace(TermoBusca))
+                            {
+                                <button type="button" class="btn btn-outline-secondary" @onclick="LimparBuscaAsync">Limpar</button>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex justify-content-md-end gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ExpandirTudo">Expandir tudo</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="RecolherTudo">Recolher tudo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Edital.Materias.Count == 0 && string.IsNullOrWhiteSpace(TermoBuscaAplicado))
+        {
+            <div class="card shadow-sm">
+                <div class="card-body py-5 text-center">
+                    <h2 class="h5 mb-2">Este concurso ainda não possui matérias cadastradas</h2>
+                    <p class="text-body-secondary mb-3">
+                        Adicione sua primeira matéria para começar a montar a árvore do Edital Verticalizado.
+                    </p>
+                    <button type="button" class="btn btn-primary" @onclick="AbrirNovaMateria">
+                        Adicionar primeira matéria
+                    </button>
+                </div>
+            </div>
+        }
+        else if (Edital.Materias.Count == 0)
+        {
+            <div class="card shadow-sm">
+                <div class="card-body py-4 text-center">
+                    <p class="mb-3 text-body-secondary">
+                        Nenhum item encontrado para <strong>"@TermoBuscaAplicado"</strong>.
+                    </p>
+                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="LimparBuscaAsync">
+                        Limpar busca
+                    </button>
+                </div>
+            </div>
+        }
+        else
+        {
+            @foreach (var materia in Edital.Materias)
+            {
+                var materiaAberta = MateriasExpandidas.Contains(materia.Id);
+
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white py-3">
+                        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        aria-expanded="@materiaAberta"
+                                        @onclick="() => AlternarMateria(materia.Id)">
+                                    @(materiaAberta ? "▾" : "▸")
+                                </button>
+                                <span class="badge text-bg-dark">@materia.Sigla</span>
+                                <span class="fw-semibold fs-6">@materia.Nome</span>
+                                <span class="badge text-bg-info">Peso @materia.Peso</span>
+                            </div>
+
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <span class="badge text-bg-light border">@FormatarTempo(materia.Metricas.TempoEstudadoMinutos)</span>
+                                <span class="badge text-bg-light border">@materia.Metricas.QuestoesFeitas q.</span>
+                                <span class="badge text-bg-light border">@materia.Metricas.TaxaAcertoPercentual.ToString("0.#")% acerto</span>
+                                <span class="badge text-bg-light border">@materia.Metricas.ConclusaoMateriaisPercentual.ToString("0.#")% concluído</span>
+
+                                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => AbrirNovoTopico(materia)">+ Tópico</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => AbrirEditarMateria(materia)">Editar</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarExclusaoMateria(materia.Id)">Excluir</button>
+                            </div>
+                        </div>
+
+                        @if (MateriaParaExcluirId == materia.Id)
+                        {
+                            <div class="alert alert-warning py-2 px-3 small mt-3 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <span>Excluir a matéria <strong>@materia.Nome</strong> e todos os seus tópicos e subtópicos?</span>
+                                <div class="d-flex gap-2">
+                                    <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoMateriaAsync(materia.Id)">Sim, excluir</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    @if (materiaAberta)
+                    {
+                        <div class="card-body">
+                            @if (materia.Topicos.Count == 0)
+                            {
+                                <p class="text-body-secondary small mb-0">
+                                    Nenhum tópico cadastrado nesta matéria.
+                                </p>
+                            }
+                            else
+                            {
+                                <div class="list-group list-group-flush">
+                                    @foreach (var topico in materia.Topicos)
+                                    {
+                                        var topicoAberto = TopicosExpandidos.Contains(topico.Id);
+
+                                        <div class="list-group-item px-0 py-3">
+                                            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    @if (topico.Subtopicos.Count > 0)
+                                                    {
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-secondary py-0 px-2"
+                                                                aria-expanded="@topicoAberto"
+                                                                @onclick="() => AlternarTopico(topico.Id)">
+                                                            @(topicoAberto ? "▾" : "▸")
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-body-secondary small px-2">•</span>
+                                                    }
+                                                    <span class="fw-medium">@topico.Titulo</span>
+                                                    @if (topico.Subtopicos.Count > 0)
+                                                    {
+                                                        <span class="badge text-bg-secondary">@topico.Subtopicos.Count sub</span>
+                                                    }
+                                                </div>
+
+                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                                    <span class="badge text-bg-light border">@FormatarTempo(topico.Metricas.TempoEstudadoMinutos)</span>
+                                                    <span class="badge text-bg-light border">@topico.Metricas.QuestoesFeitas q.</span>
+                                                    <span class="badge text-bg-light border">@topico.Metricas.TaxaAcertoPercentual.ToString("0.#")%</span>
+                                                    <span class="badge text-bg-light border">@topico.Metricas.ConclusaoMateriaisPercentual.ToString("0.#")%</span>
+
+                                                    <button type="button" class="btn btn-outline-primary btn-sm" @onclick="() => AbrirNovoSubtopico(materia, topico)">+ Subtópico</button>
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => AbrirEditarTopico(topico)">Editar</button>
+                                                    <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarExclusaoTopico(topico.Id)">Excluir</button>
+                                                </div>
+                                            </div>
+
+                                            @if (TopicoParaExcluirId == topico.Id)
+                                            {
+                                                <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                    <span>Excluir o tópico <strong>@topico.Titulo</strong>@(topico.Subtopicos.Count > 0 ? " e todos os seus subtópicos" : string.Empty)?</span>
+                                                    <div class="d-flex gap-2">
+                                                        <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoTopicoAsync(topico.Id)">Sim, excluir</button>
+                                                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
+                                                    </div>
+                                                </div>
+                                            }
+
+                                            @if (topico.Subtopicos.Count > 0 && topicoAberto)
+                                            {
+                                                <div class="ms-4 mt-2 ps-3 border-start">
+                                                    @foreach (var subtopico in topico.Subtopicos)
+                                                    {
+                                                        <div class="py-2 border-bottom-0">
+                                                            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+                                                                <div class="d-flex align-items-center gap-2">
+                                                                    <span class="badge text-bg-light border">Sub</span>
+                                                                    <span>@subtopico.Titulo</span>
+                                                                </div>
+
+                                                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                                                    <span class="badge text-bg-light border">@FormatarTempo(subtopico.Metricas.TempoEstudadoMinutos)</span>
+                                                                    <span class="badge text-bg-light border">@subtopico.Metricas.QuestoesFeitas q.</span>
+                                                                    <span class="badge text-bg-light border">@subtopico.Metricas.TaxaAcertoPercentual.ToString("0.#")%</span>
+                                                                    <span class="badge text-bg-light border">@subtopico.Metricas.ConclusaoMateriaisPercentual.ToString("0.#")%</span>
+
+                                                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => AbrirEditarTopico(subtopico)">Editar</button>
+                                                                    <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => SolicitarExclusaoTopico(subtopico.Id)">Excluir</button>
+                                                                </div>
+                                                            </div>
+
+                                                            @if (TopicoParaExcluirId == subtopico.Id)
+                                                            {
+                                                                <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                                                    <span>Excluir o subtópico <strong>@subtopico.Titulo</strong>?</span>
+                                                                    <div class="d-flex gap-2">
+                                                                        <button type="button" class="btn btn-danger btn-sm" disabled="@Processando" @onclick="() => ConfirmarExclusaoTopicoAsync(subtopico.Id)">Sim, excluir</button>
+                                                                        <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Processando" @onclick="CancelarExclusoes">Cancelar</button>
+                                                                    </div>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        }
+    }
+</div>

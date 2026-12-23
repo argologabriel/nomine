@@ -1,0 +1,17 @@
+@if (ConcursoAtivo is not null)
+{
+    <a href="/concursos"
+       class="badge rounded-pill text-bg-primary text-decoration-none px-3 py-2 text-truncate"
+       style="max-width: 220px;"
+       title="Concurso ativo: @ConcursoAtivo.Nome (clique para alternar)">
+        Ativo: @ConcursoAtivo.Nome
+    </a>
+}
+else
+{
+    <a href="/concursos"
+       class="badge rounded-pill text-bg-secondary text-decoration-none px-3 py-2"
+       title="Clique para criar ou importar um concurso">
+        Sem concurso ativo
+    </a>
+}

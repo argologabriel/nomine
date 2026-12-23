@@ -155,6 +155,90 @@ namespace Nomine.Web.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Concurso", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("AtualizadoEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Banca")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CargoOrgao")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CriadoEmUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("DataProva")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Concursos_UsuarioId_Ativo")
+                        .HasFilter("[Ativo] = 1");
+
+                    b.ToTable("Concursos", (string)null);
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Materia", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConcursoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Peso")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sigla")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConcursoId", "Ordem")
+                        .HasDatabaseName("IX_Materias_ConcursoId_Ordem");
+
+                    b.ToTable("Materias", (string)null);
+                });
+
             modelBuilder.Entity("Nomine.Web.Data.Entities.PreferenciaEstudo", b =>
                 {
                     b.Property<int>("Id")
@@ -218,6 +302,39 @@ namespace Nomine.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PreferenciasEstudo", (string)null);
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Topico", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MateriaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("TopicoPaiId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TopicoPaiId")
+                        .HasDatabaseName("IX_Topicos_TopicoPaiId");
+
+                    b.HasIndex("MateriaId", "Ordem")
+                        .HasDatabaseName("IX_Topicos_MateriaId_Ordem");
+
+                    b.ToTable("Topicos", (string)null);
                 });
 
             modelBuilder.Entity("Nomine.Web.Data.Entities.Usuario", b =>
@@ -344,6 +461,28 @@ namespace Nomine.Web.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Concurso", b =>
+                {
+                    b.HasOne("Nomine.Web.Data.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Materia", b =>
+                {
+                    b.HasOne("Nomine.Web.Data.Entities.Concurso", "Concurso")
+                        .WithMany("Materias")
+                        .HasForeignKey("ConcursoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concurso");
+                });
+
             modelBuilder.Entity("Nomine.Web.Data.Entities.PreferenciaEstudo", b =>
                 {
                     b.HasOne("Nomine.Web.Data.Entities.Usuario", "Usuario")
@@ -353,6 +492,39 @@ namespace Nomine.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Topico", b =>
+                {
+                    b.HasOne("Nomine.Web.Data.Entities.Materia", "Materia")
+                        .WithMany("Topicos")
+                        .HasForeignKey("MateriaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Nomine.Web.Data.Entities.Topico", "TopicoPai")
+                        .WithMany("Subtopicos")
+                        .HasForeignKey("TopicoPaiId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Materia");
+
+                    b.Navigation("TopicoPai");
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Concurso", b =>
+                {
+                    b.Navigation("Materias");
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Materia", b =>
+                {
+                    b.Navigation("Topicos");
+                });
+
+            modelBuilder.Entity("Nomine.Web.Data.Entities.Topico", b =>
+                {
+                    b.Navigation("Subtopicos");
                 });
 
             modelBuilder.Entity("Nomine.Web.Data.Entities.Usuario", b =>
