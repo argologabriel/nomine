@@ -1,0 +1,44 @@
+@page "/conta/esqueci-senha"
+
+<PageTitle>Recuperar senha — Nomine</PageTitle>
+
+<div class="container py-5" style="max-width: 440px;">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h1 class="h3 mb-1">Recuperar senha</h1>
+            <p class="text-body-secondary mb-4">
+                Informe o e-mail da sua conta para receber o link de redefinição de senha.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(MensagemConfirmacao))
+            {
+                <div class="alert alert-info" role="alert">
+                    @MensagemConfirmacao
+                </div>
+                <div class="d-grid mt-3">
+                    <a href="/conta/entrar" class="btn btn-primary">Voltar para o login</a>
+                </div>
+            }
+            else
+            {
+                <EditForm Model="Requisicao" FormName="esqueci-senha" Method="post" OnValidSubmit="SolicitarAsync">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-4">
+                        <label for="email" class="form-label">E-mail</label>
+                        <InputText id="email" type="email" class="form-control" @bind-Value="Requisicao.Email" autocomplete="email" />
+                        <ValidationMessage For="() => Requisicao.Email" class="text-danger small mt-1" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Enviar link de recuperação</button>
+                </EditForm>
+
+                <hr class="my-4" />
+                <p class="text-center text-body-secondary mb-0">
+                    Lembrou sua senha?
+                    <a href="/conta/entrar" class="text-decoration-none fw-semibold">Entrar</a>
+                </p>
+            }
+        </div>
+    </div>
+</div>

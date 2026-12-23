@@ -1,0 +1,35 @@
+﻿@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Erro — Nomine</PageTitle>
+
+<div class="container py-5" style="max-width: 640px;">
+    <div class="card shadow-sm border-danger-subtle">
+        <div class="card-body p-4">
+            <h1 class="h3 text-danger mb-2">Ocorreu um erro</h1>
+            <p class="text-body-secondary mb-3">
+                Não foi possível concluir a sua solicitação no momento. Tente novamente em instantes.
+            </p>
+
+            @if (ShowRequestId)
+            {
+                <p class="small text-body-secondary mb-3">
+                    <strong>Código da solicitação:</strong> <code>@RequestId</code>
+                </p>
+            }
+
+            <a href="/" class="btn btn-primary">Voltar para o início</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

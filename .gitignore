@@ -1,0 +1,42 @@
+## .NET / Visual Studio / Rider / VS Code
+bin/
+obj/
+out/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+## NuGet / Packages
+*.nupkg
+*.snupkg
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## Ambiente local e segredos
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+
+## Sistema operacional e temporários
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log

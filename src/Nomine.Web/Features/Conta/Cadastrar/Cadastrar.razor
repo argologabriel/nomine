@@ -1,0 +1,58 @@
+@page "/conta/cadastrar"
+
+<PageTitle>Criar conta — Nomine</PageTitle>
+
+<div class="container py-5" style="max-width: 480px;">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h1 class="h3 mb-1">Criar conta</h1>
+            <p class="text-body-secondary mb-4">
+                Comece a organizar seus estudos para concursos no Nomine.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(MensagemErro))
+            {
+                <div class="alert alert-danger" role="alert">
+                    @MensagemErro
+                </div>
+            }
+
+            <EditForm Model="Requisicao" FormName="cadastro-conta" Method="post" OnValidSubmit="CadastrarAsync">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label for="nome" class="form-label">Nome completo</label>
+                    <InputText id="nome" class="form-control" @bind-Value="Requisicao.Nome" autocomplete="name" />
+                    <ValidationMessage For="() => Requisicao.Nome" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="email" class="form-label">E-mail</label>
+                    <InputText id="email" type="email" class="form-control" @bind-Value="Requisicao.Email" autocomplete="email" />
+                    <ValidationMessage For="() => Requisicao.Email" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-3">
+                    <label for="senha" class="form-label">Senha</label>
+                    <InputText id="senha" type="password" class="form-control" @bind-Value="Requisicao.Senha" autocomplete="new-password" />
+                    <div class="form-text">Mínimo de 8 caracteres com letra maiúscula, minúscula e número.</div>
+                    <ValidationMessage For="() => Requisicao.Senha" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-4">
+                    <label for="confirmar-senha" class="form-label">Confirmar senha</label>
+                    <InputText id="confirmar-senha" type="password" class="form-control" @bind-Value="Requisicao.ConfirmarSenha" autocomplete="new-password" />
+                    <ValidationMessage For="() => Requisicao.ConfirmarSenha" class="text-danger small mt-1" />
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Criar conta</button>
+            </EditForm>
+
+            <hr class="my-4" />
+            <p class="text-center text-body-secondary mb-0">
+                Já possui uma conta?
+                <a href="/conta/entrar" class="text-decoration-none fw-semibold">Entrar</a>
+            </p>
+        </div>
+    </div>
+</div>

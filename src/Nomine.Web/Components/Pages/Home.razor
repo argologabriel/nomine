@@ -1,0 +1,40 @@
+﻿@page "/"
+@attribute [Authorize]
+
+<PageTitle>Início — Nomine</PageTitle>
+
+<div class="container py-4">
+    <div class="p-4 p-md-5 bg-white border rounded-3 shadow-sm mb-4">
+        <h1 class="h3 mb-2">Olá, @NomeUsuario!</h1>
+        <p class="text-body-secondary mb-4">
+            Bem-vindo ao Nomine. Sua conta está ativa e pronta para organizar sua jornada de estudos para concursos.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="/conta/preferencias" class="btn btn-primary">Configurar Preferências de Estudo</a>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Preferências de Estudo</h2>
+                    <p class="card-text text-body-secondary">
+                        Defina sua meta padrão de taxa de acerto e sua disponibilidade semanal de horas para orientar seu planejamento.
+                    </p>
+                    <a href="/conta/preferencias" class="btn btn-outline-primary btn-sm">Abrir preferências</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h2 class="h5 card-title">Próximos passos do MVP</h2>
+                    <p class="card-text text-body-secondary mb-0">
+                        Concursos, Edital Verticalizado, Ciclo de Estudos, Registro de Sessões e Painel de Desempenho serão habilitados nas próximas entregas.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

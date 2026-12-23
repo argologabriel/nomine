@@ -20,7 +20,7 @@ operations:
   apply:
     guidance:
       - Antes de começar a implementar, verifique se o planejamento da change já foi revisado com a skill `change-review`; se ainda não foi, recomende/execute a revisão em modo planejamento e aguarde confirmação antes de alterar código.
-      - Ao concluir as tarefas, valide o build (`dotnet build` em `src/`, quando a solução existir) e sugira o commit no padrão `<tipo>(<modulo>): <descricao>`.
+      - "Ao concluir as tarefas, valide o build (`dotnet build` em `src/`, quando a solução existir) e sugira o commit no padrão `<tipo>(<modulo>): <descricao>`."
   archive:
     guidance:
       - Antes de arquivar, confirme se a implementação foi validada com a skill `change-review` (modo implementação) e se todas as tarefas em `tasks.md` estão concluídas.

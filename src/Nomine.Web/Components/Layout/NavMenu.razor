@@ -1,0 +1,54 @@
+﻿@using System.Security.Claims
+
+<header>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+        <div class="container">
+            <a class="navbar-brand fw-semibold" href="/">Nomine</a>
+
+            <button class="navbar-toggler"
+                    type="button"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#navegacaoPrincipal"
+                    aria-controls="navegacaoPrincipal"
+                    aria-expanded="false"
+                    aria-label="Alternar navegação">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navegacaoPrincipal">
+                <AuthorizeView>
+                    <Authorized Context="auth">
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Início</NavLink>
+                            </li>
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/conta/preferencias">Preferências de Estudo</NavLink>
+                            </li>
+                        </ul>
+
+                        <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-2 gap-lg-3">
+                            <span class="navbar-text text-light small">
+                                Olá, <strong>@ObterNomeUsuario(auth.User)</strong>
+                            </span>
+                            <form method="post" action="/conta/sair" class="d-inline">
+                                <AntiforgeryToken />
+                                <button type="submit" class="btn btn-outline-light btn-sm">Sair</button>
+                            </form>
+                        </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 gap-lg-2">
+                            <li class="nav-item">
+                                <NavLink class="nav-link" href="/conta/entrar">Entrar</NavLink>
+                            </li>
+                            <li class="nav-item">
+                                <a class="btn btn-primary btn-sm mt-2 mt-lg-1" href="/conta/cadastrar">Criar conta</a>
+                            </li>
+                        </ul>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+        </div>
+    </nav>
+</header>

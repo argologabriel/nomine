@@ -1,0 +1,53 @@
+@page "/conta/entrar"
+
+<PageTitle>Entrar — Nomine</PageTitle>
+
+<div class="container py-5" style="max-width: 440px;">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h1 class="h3 mb-1">Entrar</h1>
+            <p class="text-body-secondary mb-4">
+                Acesse sua conta para acompanhar sua evolução nos estudos.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(MensagemErro))
+            {
+                <div class="alert alert-danger" role="alert">
+                    @MensagemErro
+                </div>
+            }
+
+            <EditForm Model="Requisicao" FormName="login-conta" Method="post" OnValidSubmit="EntrarAsync">
+                <DataAnnotationsValidator />
+
+                <div class="mb-3">
+                    <label for="email" class="form-label">E-mail</label>
+                    <InputText id="email" type="email" class="form-control" @bind-Value="Requisicao.Email" autocomplete="email" />
+                    <ValidationMessage For="() => Requisicao.Email" class="text-danger small mt-1" />
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label for="senha" class="form-label mb-1">Senha</label>
+                        <a href="/conta/esqueci-senha" class="small text-decoration-none">Esqueci minha senha</a>
+                    </div>
+                    <InputText id="senha" type="password" class="form-control" @bind-Value="Requisicao.Senha" autocomplete="current-password" />
+                    <ValidationMessage For="() => Requisicao.Senha" class="text-danger small mt-1" />
+                </div>
+
+                <div class="form-check mb-4">
+                    <InputCheckbox id="lembrar-me" class="form-check-input" @bind-Value="Requisicao.LembrarMe" />
+                    <label for="lembrar-me" class="form-check-label">Manter sessão ativa</label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Entrar</button>
+            </EditForm>
+
+            <hr class="my-4" />
+            <p class="text-center text-body-secondary mb-0">
+                Ainda não tem conta?
+                <a href="/conta/cadastrar" class="text-decoration-none fw-semibold">Criar conta</a>
+            </p>
+        </div>
+    </div>
+</div>

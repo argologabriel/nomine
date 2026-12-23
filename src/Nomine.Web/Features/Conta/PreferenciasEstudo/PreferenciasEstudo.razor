@@ -1,0 +1,183 @@
+@page "/conta/preferencias"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<PageTitle>Preferências de Estudo — Nomine</PageTitle>
+
+<div class="container py-4" style="max-width: 760px;">
+    <div class="mb-4">
+        <h1 class="h3 mb-1">Preferências de Estudo</h1>
+        <p class="text-body-secondary mb-0">
+            Configure sua meta padrão de taxa de acerto e sua disponibilidade semanal de estudo.
+        </p>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(MensagemErro))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @MensagemErro
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @MensagemSucesso
+            <button type="button" class="btn-close" aria-label="Fechar" @onclick="LimparAlertas"></button>
+        </div>
+    }
+
+    @if (Carregando)
+    {
+        <div class="card shadow-sm">
+            <div class="card-body py-5 text-center text-body-secondary">
+                <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+                Carregando preferências...
+            </div>
+        </div>
+    }
+    else
+    {
+        <EditForm Model="Requisicao" OnValidSubmit="SalvarAsync">
+            <DataAnnotationsValidator />
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-body-tertiary fw-semibold">
+                    Meta de Desempenho
+                </div>
+                <div class="card-body">
+                    <div class="row align-items-end g-3">
+                        <div class="col-12 col-sm-6">
+                            <label for="meta-acerto" class="form-label">Meta padrão de taxa de acerto (%)</label>
+                            <div class="input-group">
+                                <InputNumber id="meta-acerto"
+                                             class="form-control"
+                                             @bind-Value="Requisicao.MetaTaxaAcerto"
+                                             step="0.5"
+                                             min="1"
+                                             max="100" />
+                                <span class="input-group-text">%</span>
+                            </div>
+                            <ValidationMessage For="() => Requisicao.MetaTaxaAcerto" class="text-danger small mt-1" />
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <p class="form-text mb-0">
+                                Referência individual utilizada nos gráficos e indicadores de desempenho (entre 1% e 100%).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-body-tertiary fw-semibold">
+                    Disponibilidade Semanal de Horas
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <span class="form-label d-block">Como deseja informar sua disponibilidade?</span>
+                        <div class="btn-group" role="group" aria-label="Modo de disponibilidade semanal">
+                            <input type="radio"
+                                   class="btn-check"
+                                   name="modo-disponibilidade"
+                                   id="modo-total"
+                                   autocomplete="off"
+                                   checked="@(Requisicao.ModoDisponibilidade == ModoDisponibilidadeSemanal.TotalSemanal)"
+                                   @onchange="() => AlterarModo(ModoDisponibilidadeSemanal.TotalSemanal)" />
+                            <label class="btn btn-outline-primary" for="modo-total">Total semanal</label>
+
+                            <input type="radio"
+                                   class="btn-check"
+                                   name="modo-disponibilidade"
+                                   id="modo-por-dia"
+                                   autocomplete="off"
+                                   checked="@(Requisicao.ModoDisponibilidade == ModoDisponibilidadeSemanal.PorDiaSemana)"
+                                   @onchange="() => AlterarModo(ModoDisponibilidadeSemanal.PorDiaSemana)" />
+                            <label class="btn btn-outline-primary" for="modo-por-dia">Por dia da semana</label>
+                        </div>
+                    </div>
+
+                    @if (Requisicao.ModoDisponibilidade == ModoDisponibilidadeSemanal.TotalSemanal)
+                    {
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-6">
+                                <label for="horas-totais" class="form-label">Total de horas por semana</label>
+                                <div class="input-group">
+                                    <InputNumber id="horas-totais"
+                                                 class="form-control"
+                                                 @bind-Value="Requisicao.HorasSemanaisTotais"
+                                                 step="0.25"
+                                                 min="0"
+                                                 max="168" />
+                                    <span class="input-group-text">h / semana</span>
+                                </div>
+                                <ValidationMessage For="() => Requisicao.HorasSemanaisTotais" class="text-danger small mt-1" />
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="row g-3">
+                            <div class="col-6 col-md-4">
+                                <label for="horas-seg" class="form-label">Segunda-feira</label>
+                                <InputNumber id="horas-seg" class="form-control" @bind-Value="Requisicao.HorasSegunda" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasSegunda" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="horas-ter" class="form-label">Terça-feira</label>
+                                <InputNumber id="horas-ter" class="form-control" @bind-Value="Requisicao.HorasTerca" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasTerca" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="horas-qua" class="form-label">Quarta-feira</label>
+                                <InputNumber id="horas-qua" class="form-control" @bind-Value="Requisicao.HorasQuarta" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasQuarta" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="horas-qui" class="form-label">Quinta-feira</label>
+                                <InputNumber id="horas-qui" class="form-control" @bind-Value="Requisicao.HorasQuinta" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasQuinta" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="horas-sex" class="form-label">Sexta-feira</label>
+                                <InputNumber id="horas-sex" class="form-control" @bind-Value="Requisicao.HorasSexta" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasSexta" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="horas-sab" class="form-label">Sábado</label>
+                                <InputNumber id="horas-sab" class="form-control" @bind-Value="Requisicao.HorasSabado" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasSabado" class="text-danger small mt-1" />
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <label for="horas-dom" class="form-label">Domingo</label>
+                                <InputNumber id="horas-dom" class="form-control" @bind-Value="Requisicao.HorasDomingo" step="0.25" min="0" max="24" />
+                                <ValidationMessage For="() => Requisicao.HorasDomingo" class="text-danger small mt-1" />
+                            </div>
+                        </div>
+
+                        <div class="alert alert-light border mt-3 mb-0 d-flex justify-content-between align-items-center">
+                            <span>Total semanal calculado:</span>
+                            <strong class="fs-5">@TotalSemanalCalculado.ToString("0.##") h</strong>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <a href="/" class="btn btn-outline-secondary">Voltar</a>
+                <button type="submit" class="btn btn-primary" disabled="@Salvando">
+                    @if (Salvando)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                        <span>Salvando...</span>
+                    }
+                    else
+                    {
+                        <span>Salvar preferências</span>
+                    }
+                </button>
+            </div>
+        </EditForm>
+    }
+</div>

@@ -1,0 +1,75 @@
+@page "/conta/redefinir-senha"
+
+<PageTitle>Redefinir senha — Nomine</PageTitle>
+
+<div class="container py-5" style="max-width: 440px;">
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <h1 class="h3 mb-1">Redefinir senha</h1>
+            <p class="text-body-secondary mb-4">
+                Defina uma nova senha para voltar a acessar sua conta.
+            </p>
+
+            @if (!string.IsNullOrWhiteSpace(MensagemSucesso))
+            {
+                <div class="alert alert-success" role="alert">
+                    @MensagemSucesso
+                </div>
+                <div class="d-grid mt-3">
+                    <a href="/conta/entrar" class="btn btn-primary">Ir para o login</a>
+                </div>
+            }
+            else if (LinkInvalido)
+            {
+                <div class="alert alert-warning" role="alert">
+                    O link de recuperação está incompleto ou inválido. Solicite um novo link para redefinir sua senha.
+                </div>
+                <div class="d-grid mt-3">
+                    <a href="/conta/esqueci-senha" class="btn btn-primary">Solicitar novo link</a>
+                </div>
+            }
+            else
+            {
+                @if (!string.IsNullOrWhiteSpace(MensagemErro))
+                {
+                    <div class="alert alert-danger" role="alert">
+                        @MensagemErro
+                    </div>
+                }
+
+                <EditForm Model="Requisicao" FormName="redefinir-senha" Method="post" OnValidSubmit="RedefinirAsync">
+                    <DataAnnotationsValidator />
+
+                    <input type="hidden" name="Requisicao.Email" value="@Requisicao.Email" />
+                    <input type="hidden" name="Requisicao.Token" value="@Requisicao.Token" />
+
+                    <div class="mb-3">
+                        <label class="form-label">E-mail</label>
+                        <input type="email" class="form-control" value="@Requisicao.Email" disabled />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="nova-senha" class="form-label">Nova senha</label>
+                        <InputText id="nova-senha" type="password" class="form-control" @bind-Value="Requisicao.NovaSenha" autocomplete="new-password" />
+                        <div class="form-text">Mínimo de 8 caracteres com letra maiúscula, minúscula e número.</div>
+                        <ValidationMessage For="() => Requisicao.NovaSenha" class="text-danger small mt-1" />
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="confirmar-nova-senha" class="form-label">Confirmar nova senha</label>
+                        <InputText id="confirmar-nova-senha" type="password" class="form-control" @bind-Value="Requisicao.ConfirmarNovaSenha" autocomplete="new-password" />
+                        <ValidationMessage For="() => Requisicao.ConfirmarNovaSenha" class="text-danger small mt-1" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Redefinir senha</button>
+                </EditForm>
+
+                <hr class="my-4" />
+                <p class="text-center text-body-secondary mb-0">
+                    Precisa de um novo link?
+                    <a href="/conta/esqueci-senha" class="text-decoration-none fw-semibold">Solicitar recuperação</a>
+                </p>
+            }
+        </div>
+    </div>
+</div>

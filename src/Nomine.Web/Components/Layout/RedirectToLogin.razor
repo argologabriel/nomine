@@ -1,0 +1,10 @@
+@inject NavigationManager NavigationManager
+
+@code {
+    protected override void OnInitialized()
+    {
+        var caminhoRelativo = "/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri).TrimStart('/');
+        var returnUrl = Uri.EscapeDataString(caminhoRelativo);
+        NavigationManager.NavigateTo($"/conta/entrar?returnUrl={returnUrl}", forceLoad: true);
+    }
+}
